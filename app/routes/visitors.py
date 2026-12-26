@@ -8,7 +8,7 @@ from flask_wtf import FlaskForm
 from wtforms import BooleanField, EmailField, StringField
 from wtforms.validators import DataRequired
 
-from app import app, private
+from app import app, private, routes
 from app.db import Opening, Visit, Visitor
 
 
@@ -132,7 +132,7 @@ def visitor_delete(id):
 
 @private.route("/visitors/new/")
 def visitor_new():
-    form = VisitorEditForm()
+    form = VisitorEditForm(nick=flask.request.args.get("nick"))
 
     if not form.validate_on_submit():
         return app.render("visitor", form=form, title="Nouveau visiteur")
@@ -151,6 +151,8 @@ def visitor_new():
         s.add(visitor)
         s.commit()
         flask.flash(f"Profil du visiteur {visitor} enregistré")
+        if back := routes.get_back_url(search=visitor.short_name):
+            return flask.redirect(back)
 
     return flask.redirect(".visitors")
 

@@ -480,6 +480,41 @@ document.addEventListener('DOMContentLoaded', () => {
         const input = openingContainer.querySelector('[name="add-visitor-text"]');
         const openingId = openingContainer.dataset.opening;
 
+        const autocomplete = M.Autocomplete.getInstance(input);
+        const renderDropdown = autocomplete._renderDropdown.bind(autocomplete);
+        autocomplete._renderDropdown = (data, val) => {
+            renderDropdown(data, val);
+            const text = input.value.trim();
+            const createOption = document.createElement('li');
+            createOption.classList.add('create-visitor');
+            const label = document.createElement('span');
+            label.textContent = text ? `+ Créer un nouveau visiteur "${text}"` : '+ Créer un nouveau visiteur';
+            createOption.append(label);
+            autocomplete.container.prepend(createOption);
+        };
+        const selectOption = autocomplete.selectOption.bind(autocomplete);
+        autocomplete.selectOption = (el) => {
+            if (!el.hasClass('create-visitor')) {
+                selectOption(el);
+                return;
+            }
+            const url = new URL('{{ url_for(".visitor_new") }}', window.location.origin);
+            const text = input.value.trim();
+            if (text)
+                url.searchParams.set('nick', text);
+            url.searchParams.set('back', `${window.location.pathname}?id=${openingId}`);
+            window.location.href = url;
+        };
+
+        const pageParams = new URLSearchParams(window.location.search);
+        if (pageParams.get('id') === openingId && pageParams.has('search')) {
+            input.value = pageParams.get('search');
+            M.updateTextFields();
+            input.scrollIntoView({ block: 'center' });
+            input.focus();
+            autocomplete.open();
+        }
+
         addVisitorButton.addEventListener('click', async () => {
             const visitor = input.value;
             const visitorId = visitor.match(/\(#(\d+)\)$/);
