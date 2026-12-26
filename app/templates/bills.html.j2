@@ -59,6 +59,7 @@
         Associer des factures
         <small class="grey-text">- {{ visitor.short_name }} {{ opening_date | arrow('format', 'D MMM YYYY') }}</small>
     </h1>
+    {% include "_sensitive_info_toggle.html.j2" %}
 
     {% if error %}
     <div class="card-panel red lighten-4">
@@ -78,7 +79,7 @@
                     <th class="nowrap">Montant</th>
                     <th>Moyen</th>
                     <th>Carte</th>
-                    <th>Caissier</th>
+                    <th class="sensitive-info">Caissier</th>
                     <th>Référence</th>
                 </tr>
             </thead>
@@ -108,7 +109,7 @@
                         {{ tx.card_type or '-' }}
                         {% endif %}
                     </td>
-                    <td>{{ tx.user or '-' }}</td>
+                    <td class="sensitive-info">{{ tx.user or '-' }}</td>
                     <td>
                         <code>{{ tx.transaction_code }}</code>
                     </td>
