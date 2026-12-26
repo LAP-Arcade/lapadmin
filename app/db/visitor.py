@@ -130,10 +130,7 @@ class Visitor(Table, Id):
         return self.deleted_at != None  # noqa: E711
 
     def __gt__(self, other):
-        def key(visitor):
-            return (visitor.nick or visitor.full_name or visitor.email).lower()
-
-        return key(self) > key(other)
+        return self.short_name.lower() > other.short_name.lower()
 
     def __str__(self):
         return self.short_name

@@ -1,5 +1,5 @@
 {% extends "base.html.j2" %}
-{% set page_title = "Factures - " ~ (visitor.nick or visitor.full_name) %}
+{% set page_title = "Factures - " ~ visitor.short_name %}
 
 {% block styles %}
 <style>
@@ -57,7 +57,7 @@
     </a>
     <h1>
         Associer des factures
-        <small class="grey-text">- {{ visitor.nick or visitor.full_name }} {{ opening_date | arrow('format', 'D MMM YYYY') }}</small>
+        <small class="grey-text">- {{ visitor.short_name }} {{ opening_date | arrow('format', 'D MMM YYYY') }}</small>
     </h1>
 
     {% if error %}

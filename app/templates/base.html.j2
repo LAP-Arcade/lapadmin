@@ -94,6 +94,18 @@
             white-space: nowrap;
         }
 
+        .sensitive-info {
+            display: none;
+        }
+
+        body.show-sensitive-info .sensitive-info {
+            display: initial;
+        }
+
+        .sensitive-info-toggle {
+            text-transform: none;
+        }
+
         @media only screen and (max-width: 600px) {
             .form-actions {
                 display: flex;
@@ -171,6 +183,17 @@
             });
 
             M.Tooltip.init(document.querySelectorAll('.tooltipped'));
+
+            for (let toggle of document.querySelectorAll('.sensitive-info-toggle')) {
+                toggle.addEventListener('click', function() {
+                    const shown = document.body.classList.toggle('show-sensitive-info');
+                    for (let t of document.querySelectorAll('.sensitive-info-toggle')) {
+                        t.setAttribute('aria-pressed', shown);
+                        t.querySelector('.material-icons').textContent = shown ? 'visibility_off' : 'visibility';
+                        t.querySelector('span').textContent = shown ? 'Masquer les infos sensibles' : 'Afficher les infos sensibles';
+                    }
+                });
+            }
 
             for (let el of document.querySelectorAll('.flash-close')) {
                 el.addEventListener('click', function() {

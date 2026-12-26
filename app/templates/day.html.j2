@@ -187,6 +187,7 @@
 {% block content %}
 <div class="container">
     <h1>{{ date | arrow('format', 'D MMM YYYY') }}</h1>
+    {% include "_sensitive_info_toggle.html.j2" %}
 </div>
 
 {% for (opening, start_offset, end_offset) in openings %}

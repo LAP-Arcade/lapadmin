@@ -16,7 +16,7 @@ from app.db import Opening, Visit, Visitor
 def visitors():
     with app.session() as s:
         visitors = s.query(Visitor).filter(~Visitor.is_deleted).all()
-        visitors.sort(key=lambda x: (x.nick or x.full_name).lower())
+        visitors.sort(key=lambda x: x.short_name.lower())
         return app.render("visitors", visitors=visitors)
 
 
