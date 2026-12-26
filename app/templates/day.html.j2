@@ -307,6 +307,7 @@
                 <span class="logs">
                 </span>
                 <div class="billing-info">
+                    <header>Prix de la visite</header>
                     <span class="duration-display">
                         {% if visit.billed_duration is not none %}
                         {{ visit.duration | format_duration }} &rarr; {{ visit.billed_duration | format_duration }}
