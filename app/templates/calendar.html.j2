@@ -203,15 +203,7 @@
                     <span class="cell-date-full">
                         {{ day.date.format('ddd D', locale='fr') | capitalize }}
                     </span>
-                    <span
-                        class="staffings"
-                        title="{{ day.availabilities | join('\n') }}"
-                    >
-                        {% if day.availabilities %}
-                        {{ day.opening_staff_count }} | {{ day.closing_staff_count }}
-                        {% if day.opening_staff_count and day.closing_staff_count %}✅{% endif %}
-                        {% endif %}
-                    </span>
+                    {% include "_availability_summary.html.j2" %}
                     <span class="actions">
                         <select class="availability browser-default">
                             <option value="">Dispo: non</option>
@@ -277,9 +269,9 @@ document.querySelectorAll('#calendar .availability').forEach((select) => {
             if (!response.ok) {
                 throw new Error('Network response was not ok');
             }
-            return response.json();
-        }).then((data) => {
-            console.log('Success:', data);
+            return response.text();
+        }).then((html) => {
+            cell.querySelector('.staffings').outerHTML = html;
         }).catch((error) => {
             console.error('Error:', error);
         });
