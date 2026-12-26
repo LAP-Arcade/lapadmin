@@ -37,6 +37,16 @@ class Day:
         return self.date < Arrow.fromdate(Arrow.now().date())
 
     @property
+    def opening_staff_count(self):
+        types = (Availability.Type.OPENING, Availability.Type.ALL_DAY)
+        return len([a for a in self.availabilities if a.type in types])
+
+    @property
+    def closing_staff_count(self):
+        types = (Availability.Type.CLOSING, Availability.Type.ALL_DAY)
+        return len([a for a in self.availabilities if a.type in types])
+
+    @property
     def is_private_only(self):
         return bool(self.openings) and all(
             opening.scope == Opening.Scope.PRIVATE for opening in self.openings

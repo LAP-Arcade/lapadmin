@@ -203,10 +203,14 @@
                     <span class="cell-date-full">
                         {{ day.date.format('ddd D', locale='fr') | capitalize }}
                     </span>
-                    <span class="staffings">
-                        {% for availability in day.availabilities %}
-                            <span class="staffing">{{ availability }}</span>
-                        {% endfor %}
+                    <span
+                        class="staffings"
+                        title="{{ day.availabilities | join('\n') }}"
+                    >
+                        {% if day.availabilities %}
+                        {{ day.opening_staff_count }} | {{ day.closing_staff_count }}
+                        {% if day.opening_staff_count and day.closing_staff_count %}✅{% endif %}
+                        {% endif %}
                     </span>
                     <span class="actions">
                         <select class="availability browser-default">

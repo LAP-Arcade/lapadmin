@@ -7,7 +7,7 @@ from wtforms import SelectField, StringField
 from wtforms.validators import DataRequired
 
 from app import app, private
-from app.db import Opening, Visit, visitor
+from app.db import Availability, Opening, Visit, visitor
 from app.db.relationships.visit import (
     BILLING_MAX_MINUTES,
     BILLING_MINIMUM_MINUTES,
@@ -84,6 +84,25 @@ def calendar_day(month, day):
             )
             .all()
         )
+        availabilities = (
+            s.query(Availability)
+            .filter(Availability.date == datetime.fromisoformat(date).date())
+            .options(sqlalchemy.orm.selectinload(Availability.staff))
+            .all()
+        )
+
+    available_staff = {
+        "Ouverture": sorted(
+            a.staff.name
+            for a in availabilities
+            if a.type in (Availability.Type.OPENING, Availability.Type.ALL_DAY)
+        ),
+        "Fermeture": sorted(
+            a.staff.name
+            for a in availabilities
+            if a.type in (Availability.Type.CLOSING, Availability.Type.ALL_DAY)
+        ),
+    }
 
     def get_day_info(current: datetime, compare: datetime) -> str:
         diff = (compare.date() - current.date()).days
@@ -105,6 +124,7 @@ def calendar_day(month, day):
         "day",
         form=form,
         openings=openings,
+        available_staff=available_staff,
         date=date,
         visitors=visitor.get_input_list(),
         billing_segment_minutes=BILLING_SEGMENT_MINUTES,
