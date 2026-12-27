@@ -4,6 +4,12 @@ import sqlalchemy as sa
 
 from . import Column, Id, Table, relation
 
+"""
+A many-to-many so 2 visitors can share the same bill, or, more likely, a single
+SumUp transaction can be used to pay for multiple visits. For example: a parent
+pays for themselves and their children.
+"""
+
 bill_visits = sa.Table(
     "bill_visits",
     Table.metadata,
