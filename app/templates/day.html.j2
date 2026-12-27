@@ -123,6 +123,15 @@
 .visit.note-empty .note-add {
     display: block;
 }
+.visit .history summary {
+    font-size: 0.8em;
+    color: gray;
+    cursor: pointer;
+    margin-top: 0.4em;
+}
+.visit .history .history-table {
+    font-size: 0.85em;
+}
 .visit input, .visit input[type="number"] {
     height: initial;
     width: 4em;
@@ -337,6 +346,9 @@
                 </div>
                 <textarea class="note" placeholder="Note...">{{ visit.note or '' }}</textarea>
                 <span class="note-add">+ Écrire une note...</span>
+                {% with logs = visit.history %}
+                {% include "_visit_history.html.j2" %}
+                {% endwith %}
             </li>
             {% endwith %}
             {% endfor %}
@@ -548,6 +560,17 @@ document.addEventListener('DOMContentLoaded', () => {
             const deleteButtons = visitContainer.querySelectorAll('.delete');
             const logsContainer = visitContainer.querySelector('.logs');
 
+            const refreshHistory = async () => {
+                const result = await fetch(`/api/visits/${visitId}/history/html`);
+                if (!result.ok) return;
+                const template = document.createElement('template');
+                template.innerHTML = (await result.text()).trim();
+                const updated = template.content.firstElementChild;
+                const current = visitContainer.querySelector('.history');
+                updated.open = current.open;
+                current.replaceWith(updated);
+            };
+
             async function setPaid(paid) {
                 const result = await fetch(`/api/visits/${visitId}`, {
                     method: 'PATCH',
@@ -560,6 +583,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 visitContainer.classList.toggle('paid', paid);
                 visitContainer.classList.toggle('unpaid', !paid);
+                refreshHistory();
             }
 
             const paidCheckbox = visitContainer.querySelector('.paid-checkbox');
@@ -580,6 +604,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         if (!isOverride) billedAmountInput.value = billedAmountInput.dataset.computed;
                         logsContainer.textContent = 'Enregistré';
                         setTimeout(() => { logsContainer.innerHTML = ''; }, 2000);
+                        refreshHistory();
                     }
                 }
                 billedAmountInput.addEventListener('change', saveBilledAmount);
@@ -606,6 +631,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
                     logsContainer.textContent = 'Enregistr\u00e9';
                     setTimeout(() => { logsContainer.innerHTML = ''; }, 2000);
+                    refreshHistory();
                 }
             });
 
@@ -669,6 +695,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             visitContainer.classList.toggle('has-entry', !!timeInput.value);
                         }
                         updateBillingInfo(visitContainer);
+                        refreshHistory();
                     }
                     setTimeout(() => {
                         logsContainer.innerHTML = '';

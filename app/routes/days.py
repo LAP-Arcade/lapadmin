@@ -7,7 +7,7 @@ from wtforms import SelectField, StringField
 from wtforms.validators import DataRequired
 
 from app import app, private
-from app.db import Availability, Opening, Visit, visitor
+from app.db import Availability, HistoryLog, Opening, Visit, visitor
 from app.db.relationships.visit import (
     BILLING_MAX_MINUTES,
     BILLING_MINIMUM_MINUTES,
@@ -81,6 +81,9 @@ def calendar_day(month, day):
                 sqlalchemy.orm.selectinload(Opening.visits).selectinload(
                     Visit.bills
                 ),
+                sqlalchemy.orm.selectinload(Opening.visits)
+                .selectinload(Visit.history)
+                .selectinload(HistoryLog.author),
             )
             .all()
         )

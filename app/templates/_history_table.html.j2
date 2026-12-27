@@ -1,0 +1,46 @@
+{% macro masked(key, text) -%}
+{%- if key in (sensitive_fields | default([])) -%}
+<span class="sensitive-info">{{ text }}</span><span class="sensitive-info-mask">•••</span>
+{%- else -%}
+{{ text }}
+{%- endif -%}
+{%- endmacro %}
+<div class="table-scroll">
+    <table class="history-table">
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>Auteur</th>
+                <th>Changements</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for log in logs %}
+            <tr>
+                <td class="nowrap">{{ log.datetime | arrow('to', 'Europe/Paris') | arrow('format', 'D MMM YYYY HH:mm') }}</td>
+                <td>{{ log.author or '-' }}</td>
+                <td>
+                    {% if log.action == 'create' %}
+                    <strong>Nouveau</strong>
+                    {% elif log.action == 'delete' %}
+                    <strong>Supprimé</strong>
+                    {% endif %}
+                    {% for key, before, after in log.changes %}
+                    <div>
+                        <code>{{ key }}</code>
+                        {% if log.action == 'update' %}
+                        {% set before_text, after_text = history_change(before, after) %}
+                        {{ masked(key, before_text) }} &rarr; {{ masked(key, after_text) }}
+                        {% elif log.action == 'create' %}
+                        {{ masked(key, after | history_value) }}
+                        {% else %}
+                        {{ masked(key, before | history_value) }}
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>

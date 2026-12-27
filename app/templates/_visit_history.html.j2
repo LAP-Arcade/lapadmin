@@ -1,0 +1,4 @@
+<details class="history" {% if not logs %}hidden{% endif %}>
+    <summary>Historique ({{ logs | length }})</summary>
+    {% include "_history_table.html.j2" %}
+</details>

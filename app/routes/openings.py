@@ -1,11 +1,12 @@
 import datetime
 
 import flask
+import sqlalchemy.orm
 from flask import Response
 from pydantic import BaseModel, Field
 
-from app import app, private, routes
-from app.db import Opening, Visit, Visitor
+from app import app, private, routes, history, db
+from app.db import HistoryLog, Opening, Visit, Visitor
 
 
 @private.route("/openings/<id>/delete/")
@@ -68,10 +69,28 @@ def get_visit(id):
         }
 
 
+@private.get("/api/visits/<int:id>/history/html")
+def visit_history(id):
+    with app.session() as s:
+        visit = (
+            s.query(Visit)
+            .options(
+                sqlalchemy.orm.selectinload(Visit.history).selectinload(
+                    HistoryLog.author
+                )
+            )
+            .get(id)
+        )
+        if not visit:
+            return Response(status=404)
+    return app.render("_visit_history", logs=visit.history)
+
+
 @private.patch("/api/visits/<id>")
 def update_visit(id):
     with app.session() as s:
         visit = s.query(Visit).get(id)
+        before = db.snapshot(visit)
         if "paid" in flask.request.json:
             visit.paid = bool(flask.request.json["paid"])
         if "billed_amount" in flask.request.json:
@@ -101,4 +120,11 @@ def update_visit(id):
             ):
                 value = value + datetime.timedelta(days=1)
             setattr(visit, key, value)
+        after = db.snapshot(visit)
         s.commit()
+        if after:
+            history.log(
+                visit,
+                before=before,
+                after=after,
+            )

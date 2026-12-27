@@ -4,6 +4,7 @@ import datetime
 from typing import TYPE_CHECKING
 
 from .. import Column, ForeignKey, Id, Table, column, relation
+from ..history import Historized
 
 BILLING_SEGMENT_MINUTES = 30
 BILLING_MINIMUM_MINUTES = 10
@@ -15,7 +16,7 @@ if TYPE_CHECKING:
     from ..bill import Bill
 
 
-class Visit(Table, Id):
+class Visit(Table, Id, Historized):
     visitor_id = column(ForeignKey("visitors.id"), nullable=True)
     opening_id = column(ForeignKey("openings.id"))
     invited_by_id = column(ForeignKey("visitors.id"), nullable=True)

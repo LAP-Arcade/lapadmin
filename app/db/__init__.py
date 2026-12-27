@@ -1,6 +1,6 @@
 import typing as t
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 import alembic.command
 import humps
@@ -51,6 +51,23 @@ def session(**kwargs) -> Session:
     return Session(bind=engine, **kwargs)
 
 
+def to_json(value):
+    if isinstance(value, date):
+        return value.isoformat()
+    return value
+
+
+def snapshot(obj) -> dict:
+    """
+    Converts a SQLAlchemy object to dict, keeping only actual db columns, not
+    private attributes or unrelated properties.
+    """
+    return {
+        attr.key: to_json(getattr(obj, attr.key))
+        for attr in sa.inspect(type(obj)).column_attrs
+    }
+
+
 class Table(DeclarativeBase):
     metadata = MetaData(
         naming_convention={
@@ -61,6 +78,10 @@ class Table(DeclarativeBase):
             "pk": "pk_%(table_name)s",
         }
     )
+
+    type_annotation_map = {
+        dict: sa.JSON,
+    }
 
     def __str__(self):
         primary_keys = [c.name for c in self.__table__.columns if c.primary_key]
@@ -110,6 +131,7 @@ from sqlalchemy.orm import relationship as relation  # noqa: E402 F401
 from .auth_token import AuthToken  # noqa: E402 F401
 from .availability import Availability  # noqa: E402 F401
 from .bill import Bill  # noqa: E402 F401
+from .history import Historized, HistoryLog  # noqa: E402 F401
 from .opening import Opening  # noqa: E402 F401
 from .relationships.visit import Visit  # noqa: E402 F401
 from .staff import Staff  # noqa: E402 F401
