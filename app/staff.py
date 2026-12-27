@@ -15,7 +15,7 @@ class StaffEntry:
 def reset():
     with (DATA_DIR / "staff.yml").open() as f:
         staff = [
-            StaffEntry(name, discord_id)
+            StaffEntry(name, str(discord_id))
             for name, discord_id in yaml.safe_load(f).items()
         ]
     with app.session() as s:
