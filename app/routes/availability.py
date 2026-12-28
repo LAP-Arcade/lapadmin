@@ -4,7 +4,7 @@ import flask
 import sqlalchemy.orm
 from arrow import Arrow
 
-from app import app, private, routes
+from app import app, db, history, private, routes
 from app.db import Availability, PreferredAvailability
 from app.routes import months
 
@@ -19,10 +19,17 @@ def set_availability(date):
         action = s.greate(
             Availability, filter={"member_id": member_id, "date": date}
         )
+        availability = action.instance
+        before = None if action.created else db.snapshot(availability)
         if not availability_type:
-            s.delete(action.instance)
+            history.log(s, availability, before=before)
+            s.delete(availability)
         else:
-            action.instance.type = availability_type
+            availability.type = Availability.Type(availability_type)
+            s.flush()
+            history.log(
+                s, availability, before=before, after=db.snapshot(availability)
+            )
         s.commit()
         availabilities = (
             s.query(Availability)

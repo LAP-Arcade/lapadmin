@@ -3,7 +3,8 @@ import urllib.parse
 import flask
 from flask_wtf import FlaskForm
 
-from app import app
+from app import app, db, history
+from app.db import Historized
 
 
 def get_back_url(**with_params: str) -> str | None:
@@ -22,6 +23,8 @@ def create_delete_response(model, back, **search):
         entity = s.query(model).filter_by(**search).first()
         if not form.validate_on_submit():
             return app.render("delete", form=form, entity=entity, back=back)
+        if isinstance(entity, Historized):
+            history.log(s, entity, before=db.snapshot(entity))
         s.delete(entity)
         s.commit()
         flask.flash(f"Entité {entity!r} supprimée")

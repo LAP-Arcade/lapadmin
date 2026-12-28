@@ -1,12 +1,11 @@
 import datetime
 
 import flask
-import sqlalchemy.orm
 from flask import Response
 from pydantic import BaseModel, Field
 
 from app import app, private, routes, history, db
-from app.db import HistoryLog, Opening, Visit, Member
+from app.db import Opening, Visit, Member
 
 
 @private.route("/openings/<id>/delete/")
@@ -37,18 +36,23 @@ def add_opening_member(id):
         opening = s.query(Opening).get(id)
         member_id = flask.request.json["member_id"]
         member = s.query(Member).get(member_id)
-        s.greate(
+        action = s.greate(
             Visit,
             filter={"opening": opening, "member": member, "is_staffing": False},
         )
+        if action.created:
+            s.flush()
+            history.log(s, action.instance, after=db.snapshot(action.instance))
         s.commit()
 
 
-@private.post("/api/openings/<opening_id>/members/<member_id>/invitees")
+@private.post("/api/openings/<int:opening_id>/members/<int:member_id>/invitees")
 def add_invitee(opening_id, member_id):
     with app.session() as s:
         visit = Visit(opening_id=opening_id, invited_by_id=member_id)
         s.add(visit)
+        s.flush()
+        history.log(s, visit, after=db.snapshot(visit))
         s.commit()
     return "", 204
 
@@ -56,7 +60,7 @@ def add_invitee(opening_id, member_id):
 @private.post("/api/openings/<id>/staff/")
 def add_opening_staff(id):
     with app.session() as s:
-        s.greate(
+        action = s.greate(
             Visit,
             filter={
                 "opening_id": int(id),
@@ -64,6 +68,9 @@ def add_opening_staff(id):
                 "is_staffing": True,
             },
         )
+        if action.created:
+            s.flush()
+            history.log(s, action.instance, after=db.snapshot(action.instance))
         s.commit()
     return Response(status=204)
 
@@ -72,6 +79,7 @@ def add_opening_staff(id):
 def delete_visit(id):
     with app.session() as s:
         visit = s.query(Visit).get(id)
+        history.log(s, visit, before=db.snapshot(visit))
         s.delete(visit)
         s.commit()
 
@@ -90,35 +98,15 @@ def get_visit(id):
 @private.get("/api/visits/<int:id>/history/html")
 def visit_history(id):
     with app.session() as s:
-        visit = (
-            s.query(Visit)
-            .options(
-                sqlalchemy.orm.selectinload(Visit.history).selectinload(
-                    HistoryLog.author
-                )
-            )
-            .get(id)
-        )
-        if not visit:
-            return Response(status=404)
-    return app.render("_history", logs=visit.history)
+        logs = history.get(s, Visit, id=id)
+    return app.render("_history", logs=logs)
 
 
 @private.get("/api/openings/<int:id>/history/html")
 def opening_history(id):
     with app.session() as s:
-        opening = (
-            s.query(Opening)
-            .options(
-                sqlalchemy.orm.selectinload(Opening.history).selectinload(
-                    HistoryLog.author
-                )
-            )
-            .get(id)
-        )
-        if not opening:
-            return Response(status=404)
-    return app.render("_history", logs=opening.history)
+        logs = history.get(s, Opening, id=id)
+    return app.render("_history", logs=logs)
 
 
 @private.patch("/api/visits/<id>")

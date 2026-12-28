@@ -21,6 +21,26 @@
             top: 56px;
         }
     }
+
+    .deleted-members {
+        max-width: none;
+    }
+
+    .deleted-members > summary {
+        color: gray;
+        cursor: pointer;
+    }
+
+    .deleted-members .history summary {
+        font-size: 0.8em;
+        color: gray;
+        cursor: pointer;
+        margin-top: 0.4em;
+    }
+
+    .deleted-members .history .history-table {
+        font-size: 0.85em;
+    }
 </style>
 {% endblock styles %}
 
@@ -56,6 +76,26 @@
             </label>
         </div>
     </div>
+
+    {% if deleted_members %}
+    <details class="widget deleted-members">
+        <summary>Supprimés ({{ deleted_members | length }})</summary>
+        <ul class="collection">
+            {% for member in deleted_members %}
+            <li class="collection-item">
+                {% include "_member_item.html.j2" %}
+                #{{ member.id }}
+                <small class="grey-text">
+                    le {{ member.deleted_at | arrow('to', 'Europe/Paris') | arrow('format', 'D MMM YYYY HH:mm') }}
+                </small>
+                {% with logs = member.history %}
+                {% include "_history.html.j2" %}
+                {% endwith %}
+            </li>
+            {% endfor %}
+        </ul>
+    </details>
+    {% endif %}
 
     <p id="members-search-empty"><em>Aucun membre trouvé.</em></p>
 

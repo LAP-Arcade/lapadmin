@@ -13,6 +13,13 @@
         color: #e53935 !important;
     }
 
+    .history summary {
+        font-size: 0.8em;
+        color: gray;
+        cursor: pointer;
+        margin-top: 1em;
+    }
+
     .visits-table {
         width: 100%;
         border-collapse: collapse;
@@ -144,6 +151,12 @@
             </a>
             {% endif %}
         </div>
+
+        {% if member %}
+        {% with logs = member.history %}
+        {% include "_history.html.j2" %}
+        {% endwith %}
+        {% endif %}
     </div>
 
     {% if member %}

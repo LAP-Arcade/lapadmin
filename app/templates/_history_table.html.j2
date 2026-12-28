@@ -18,7 +18,7 @@
             {% for log in logs %}
             <tr>
                 <td class="nowrap">{{ log.datetime | arrow('to', 'Europe/Paris') | arrow('format', 'D MMM YYYY HH:mm') }}</td>
-                <td>{{ log.author or '-' }}</td>
+                <td>{{ log.author or 'Système' }}</td>
                 <td>
                     {% if log.action == 'create' %}
                     <strong>Nouveau</strong>
@@ -29,12 +29,12 @@
                     <div>
                         <code>{{ key }}</code>
                         {% if log.action == 'update' %}
-                        {% set before_text, after_text = history_change(before, after) %}
+                        {% set before_text, after_text = history_change(key, before, after) %}
                         {{ masked(key, before_text) }} &rarr; {{ masked(key, after_text) }}
                         {% elif log.action == 'create' %}
-                        {{ masked(key, after | history_value) }}
+                        {{ masked(key, history_value(key, after)) }}
                         {% else %}
-                        {{ masked(key, before | history_value) }}
+                        {{ masked(key, history_value(key, before)) }}
                         {% endif %}
                     </div>
                     {% endfor %}

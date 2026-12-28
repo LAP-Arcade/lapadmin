@@ -4,12 +4,15 @@ from typing import TYPE_CHECKING
 from sqlalchemy.ext.hybrid import hybrid_property
 
 from . import Column, Id, Table, column, relation
+from .history import Historized
 
 if TYPE_CHECKING:
     from . import AuthToken, Availability, Visit
 
 
-class Member(Table, Id):
+class Member(Table, Id, Historized):
+    PERSONAL_FIELDS = ("first_name", "last_name", "nick", "email")
+
     _first_name: Column[str] = column("first_name", nullable=True)
     _last_name: Column[str] = column("last_name", nullable=True)
     _nick: Column[str] = column("nick", nullable=True)

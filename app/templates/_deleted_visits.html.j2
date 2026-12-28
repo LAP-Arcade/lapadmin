@@ -1,0 +1,25 @@
+{% if logs %}
+<details class="deleted-visits">
+    <summary>Supprimés ({{ logs | length }})</summary>
+    <ul class="collection">
+        {% for log in logs %}
+        <li class="collection-item">
+            <span class="title">
+                {% if log.before.invited_by_id %}
+                +1 de {{ history_value('invited_by_id', log.before.invited_by_id) }}
+                {% else %}
+                {{ history_value('member_id', log.before.member_id) }}
+                {% endif %}
+            </span>
+            <small class="grey-text">
+                supprimé le {{ log.datetime | arrow('to', 'Europe/Paris') | arrow('format', 'D MMM YYYY HH:mm') }}
+                par {{ log.author or 'Système' }}
+            </small>
+            {% with logs = log.subject_history %}
+            {% include "_history.html.j2" %}
+            {% endwith %}
+        </li>
+        {% endfor %}
+    </ul>
+</details>
+{% endif %}

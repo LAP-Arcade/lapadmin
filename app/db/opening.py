@@ -1,15 +1,13 @@
 import datetime
 import enum
 from enum import StrEnum
-from typing import TYPE_CHECKING
-
 import flask
+import sqlalchemy
+import sqlalchemy.orm
 
 from . import Column, Id, Table, column, relation
-from .history import Historized
-
-if TYPE_CHECKING:
-    from . import Visit
+from .history import Historized, HistoryLog
+from .visit import Visit
 
 
 class Opening(Table, Id, Historized):
@@ -53,3 +51,13 @@ class Opening(Table, Id, Historized):
         return self.start.strftime("%d")
 
     visits: Column[list["Visit"]] = relation("Visit", back_populates="opening")
+
+    deleted_visits_history: Column[list[HistoryLog]] = relation(
+        HistoryLog,
+        primaryjoin=lambda: sqlalchemy.and_(
+            HistoryLog.matching(Visit, opening_id=Opening.id),
+            HistoryLog.action == HistoryLog.Action.DELETE,
+        ),
+        order_by=HistoryLog.datetime.desc(),
+        viewonly=True,
+    )

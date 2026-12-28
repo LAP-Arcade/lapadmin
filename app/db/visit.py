@@ -15,6 +15,8 @@ if TYPE_CHECKING:
 
 
 class Visit(Table, Id, Historized):
+    history_references = ("opening_id",)
+
     member_id = column(ForeignKey("members.id"), nullable=True)
     opening_id = column(ForeignKey("openings.id"))
     invited_by_id = column(ForeignKey("members.id"), nullable=True)

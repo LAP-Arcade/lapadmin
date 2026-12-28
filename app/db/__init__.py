@@ -73,7 +73,7 @@ def snapshot(obj) -> dict:
     private attributes or unrelated properties.
     """
     return {
-        attr.key: to_json(getattr(obj, attr.key))
+        attr.columns[0].key: to_json(getattr(obj, attr.key))
         for attr in sa.inspect(type(obj)).column_attrs
     }
 
@@ -90,7 +90,7 @@ class Table(DeclarativeBase):
     )
 
     type_annotation_map = {
-        dict: sa.JSON,
+        dict: sa.JSON(none_as_null=True),
     }
 
     def __str__(self):

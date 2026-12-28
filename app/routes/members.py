@@ -8,8 +8,8 @@ from flask_wtf import FlaskForm
 from wtforms import BooleanField, EmailField, StringField
 from wtforms.validators import DataRequired, ValidationError
 
-from app import app, private, routes
-from app.db import Member, Opening, Visit
+from app import app, db, history, private, routes
+from app.db import HistoryLog, Member, Opening, Visit
 
 
 @private.get("/members/")
@@ -17,7 +17,20 @@ def members():
     with app.session() as s:
         members = s.query(Member).filter(~Member.is_deleted).all()
         members.sort(key=lambda x: x.short_name.lower())
-        return app.render("members", members=members)
+        deleted_members = (
+            s.query(Member)
+            .filter(Member.is_deleted)
+            .options(
+                sqlalchemy.orm.selectinload(Member.history).selectinload(
+                    HistoryLog.author
+                )
+            )
+            .order_by(Member.deleted_at.desc())
+            .all()
+        )
+        return app.render(
+            "members", members=members, deleted_members=deleted_members
+        )
 
 
 class MemberEditForm(FlaskForm):
@@ -68,7 +81,16 @@ def is_staff_change_allowed(form, member) -> bool:
 @private.route("/members/<int:id>/")
 def member_edit(id):
     with app.session() as s:
-        member = s.query(Member).filter_by(id=id).first()
+        member = (
+            s.query(Member)
+            .filter_by(id=id)
+            .options(
+                sqlalchemy.orm.selectinload(Member.history).selectinload(
+                    HistoryLog.author
+                )
+            )
+            .first()
+        )
     if not member or member.is_deleted:
         flask.abort(404)
 
@@ -103,6 +125,7 @@ def member_edit(id):
         )
 
     with app.session() as s:
+        before = db.snapshot(member)
         member.first_name = form.first_name.data
         member.last_name = form.last_name.data
         member.email = form.email.data
@@ -112,6 +135,7 @@ def member_edit(id):
         if form.is_member.data:
             member.mark_as_member()
         s.add(member)
+        history.log(s, member, before=before, after=db.snapshot(member))
         s.commit()
         flask.flash(f"Profil du membre {member} enregistré")
 
@@ -127,8 +151,10 @@ def member_self_edit_generate(id):
             flask.abort(404)
         if not form.validate_on_submit():
             flask.abort(400)
+        before = db.snapshot(member)
         member.self_edit_uuid = str(uuid4())
         s.add(member)
+        history.log(s, member, before=before, after=db.snapshot(member))
         s.commit()
         flask.flash("Lien d'édition à usage unique généré")
     return flask.redirect(flask.url_for(".member_edit", id=id))
@@ -143,8 +169,10 @@ def member_self_edit_link_delete(id):
             flask.abort(404)
         if not form.validate_on_submit():
             flask.abort(400)
+        before = db.snapshot(member)
         member.self_edit_uuid = None
         s.add(member)
+        history.log(s, member, before=before, after=db.snapshot(member))
         s.commit()
         flask.flash("Lien d'édition à usage unique supprimé")
     return flask.redirect(flask.url_for(".member_edit", id=id))
@@ -162,12 +190,13 @@ def member_delete(id):
         if not form.validate_on_submit():
             return app.render("delete", form=form, entity=member, back=back)
         old_member = repr(member)
-        member.first_name = None
-        member.last_name = None
-        member.nick = None
-        member.email = None
+        before = db.snapshot(member)
+        for field in Member.PERSONAL_FIELDS:
+            setattr(member, field, None)
         member.deleted_at = datetime.now(UTC)
         s.add(member)
+        history.log(s, member, before=before, after=db.snapshot(member))
+        history.redact(s, member, Member.PERSONAL_FIELDS)
         s.commit()
         flask.flash(f"Entité {old_member} supprimée")
     return flask.redirect(back)
@@ -194,6 +223,8 @@ def member_new():
             flask.flash("Impossible de créer un membre sans nom")
             return app.render("member", form=form)
         s.add(member)
+        s.flush()
+        history.log(s, member, after=db.snapshot(member))
         s.commit()
         flask.flash(f"Profil du membre {member} enregistré")
         if back := routes.get_back_url(search=member.short_name):
@@ -229,6 +260,7 @@ def member_self_edit(uuid):
         return app.render("member_self_edit", form=form, member=member)
 
     with app.session() as s:
+        before = db.snapshot(member)
         member.first_name = form.first_name.data
         member.last_name = form.last_name.data
         member.email = form.email.data
@@ -237,6 +269,7 @@ def member_self_edit(uuid):
         if not was_member:
             member.mark_as_member()
         s.add(member)
+        history.log(s, member, before=before, after=db.snapshot(member))
         s.commit()
 
         return app.render("member_self_edit", member=member, saved=True)

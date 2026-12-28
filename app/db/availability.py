@@ -4,12 +4,13 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from . import Column, ForeignKey, Table, column, relation
+from .history import Historized
 
 if TYPE_CHECKING:
     from .member import Member
 
 
-class Availability(Table):
+class Availability(Table, Historized):
     class Type(StrEnum):
         OPENING = enum.auto()
         CLOSING = enum.auto()

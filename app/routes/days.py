@@ -6,7 +6,7 @@ from flask_wtf import FlaskForm
 from wtforms import SelectField, StringField
 from wtforms.validators import DataRequired
 
-from app import app, private
+from app import app, db, history, private
 from app.db import Availability, HistoryLog, Opening, Visit, member
 from app.db.visit import BILLING_MINIMUM_MINUTES, BILLING_SEGMENT_MINUTES
 
@@ -46,9 +46,13 @@ def calendar_day(month, day):
         )
         with app.session() as s:
             opening = Opening(
-                start=start_date, end=end_date, scope=form.scope.data
+                start=start_date,
+                end=end_date,
+                scope=Opening.Scope[form.scope.data],
             )
             s.add(opening)
+            s.flush()
+            history.log(s, opening, after=db.snapshot(opening))
             s.commit()
             flask.flash(f"L'ouverture du {start_date} a été crée.")
 
@@ -66,6 +70,12 @@ def calendar_day(month, day):
                 sqlalchemy.orm.selectinload(Opening.history).selectinload(
                     HistoryLog.author
                 ),
+                sqlalchemy.orm.selectinload(
+                    Opening.deleted_visits_history
+                ).selectinload(HistoryLog.author),
+                sqlalchemy.orm.selectinload(Opening.deleted_visits_history)
+                .selectinload(HistoryLog.subject_history)
+                .selectinload(HistoryLog.author),
                 sqlalchemy.orm.selectinload(Opening.visits).selectinload(
                     Visit.member
                 ),
@@ -90,6 +100,7 @@ def calendar_day(month, day):
             .options(sqlalchemy.orm.selectinload(Availability.member))
             .all()
         )
+        availability_history = history.get(s, Availability, date=date)
 
     available_staff = {
         "Ouverture": sorted(
@@ -133,6 +144,7 @@ def calendar_day(month, day):
         form=form,
         openings=openings,
         available_staff=available_staff,
+        availability_history=availability_history,
         date=date,
         members=member.get_input_list(),
         staff=member.get_input_list(staff_only=True),

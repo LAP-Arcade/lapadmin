@@ -5,6 +5,7 @@ from enum import StrEnum, auto
 from typing import TYPE_CHECKING, Any
 
 import sqlalchemy.orm
+from sqlalchemy.ext.hybrid import hybrid_property
 
 from . import Column, ForeignKey, Id, Table, column, mixin, relation, to_json
 
@@ -34,13 +35,35 @@ class HistoryLog(Table, Id):
     before: Column[dict | None]
     after: Column[dict | None]
 
-    @property
+    subject_history: Column[list[HistoryLog]] = relation(
+        "HistoryLog",
+        primaryjoin=lambda: sqlalchemy.and_(
+            sqlalchemy.orm.foreign(sqlalchemy.orm.remote(HistoryLog.type))
+            == HistoryLog.type,
+            sqlalchemy.orm.foreign(
+                sqlalchemy.orm.remote(HistoryLog.reference_id)
+            )
+            == HistoryLog.reference_id,
+        ),
+        order_by=lambda: HistoryLog.datetime.desc(),
+        viewonly=True,
+    )
+
+    @hybrid_property
     def action(self) -> Action:
         if self.before is None:
             return self.Action.CREATE
         if self.after is None:
             return self.Action.DELETE
         return self.Action.UPDATE
+
+    @action.expression
+    def action(cls):
+        return sqlalchemy.case(
+            (cls.before.is_(None), cls.Action.CREATE.value),
+            (cls.after.is_(None), cls.Action.DELETE.value),
+            else_=cls.Action.UPDATE.value,
+        )
 
     @classmethod
     def entity_type_of(cls, subject) -> EntityType:
@@ -62,12 +85,33 @@ class HistoryLog(Table, Id):
     def reference_of(cls, subject) -> tuple[int | None, dict | None]:
         if isinstance(subject, (str, type)):
             return None, None
+        keys = list(getattr(subject, "history_references", ()))
         if cls.references_by_id(type(subject)):
-            return subject.id, None
-        return None, {
-            column.key: to_json(getattr(subject, column.key))
-            for column in subject.__table__.primary_key.columns
-        }
+            reference_id = subject.id
+        else:
+            reference_id = None
+            keys += [
+                column.key for column in subject.__table__.primary_key.columns
+            ]
+        extra = {key: to_json(getattr(subject, key)) for key in keys}
+        return reference_id, extra or None
+
+    @classmethod
+    def matching(cls, subject_type, id=None, **extra):
+        """
+        Values can also be columns, to use it as a relationship's join
+        condition.
+        """
+        conditions = [cls.type == cls.entity_type_of(subject_type)]
+        if id is not None:
+            conditions.append(sqlalchemy.orm.foreign(cls.reference_id) == id)
+        for key, value in extra.items():
+            column = subject_type.__table__.columns[key]
+            extracted = json_value_as(cls.reference_extra[key], column)
+            conditions.append(
+                sqlalchemy.orm.foreign(extracted) == to_json(value)
+            )
+        return sqlalchemy.and_(*conditions)
 
     @property
     def changes(self) -> list[tuple[str, Any, Any]]:
@@ -90,24 +134,21 @@ def json_value_as(element, column: sqlalchemy.Column):
 
 @mixin
 class Historized:
+    # Without it SQLite reuses the id of the latest deleted row, and the new
+    # row would inherit its history
+    __table_args__ = {"sqlite_autoincrement": True}
+
+    # Columns copied to each entry's reference_extra to find it from them, like
+    # the history of all the visits of an opening
+    history_references: tuple[str, ...] = ()
+
     @classmethod
     def history_join(cls):
         if HistoryLog.references_by_id(cls):
-            reference_match = [
-                sqlalchemy.orm.foreign(HistoryLog.reference_id) == cls.id
-            ]
-        else:
-            reference_match = [
-                sqlalchemy.orm.foreign(
-                    json_value_as(
-                        HistoryLog.reference_extra[column.key], column
-                    )
-                )
-                == column
-                for column in cls.__table__.primary_key.columns
-            ]
-        return sqlalchemy.and_(
-            HistoryLog.type == HistoryLog.entity_type_of(cls), *reference_match
+            return HistoryLog.matching(cls, id=cls.id)
+        primary_keys = cls.__table__.primary_key.columns
+        return HistoryLog.matching(
+            cls, **{column.key: column for column in primary_keys}
         )
 
     @sqlalchemy.orm.declared_attr
