@@ -1,10 +1,13 @@
 import flask
 
-from app import db
 from app.db import HistoryLog
 
 
-def log(subject, *, author=None, before=None, after=None):
+def log(session, subject, *, author=None, before=None, after=None):
+    """
+    Adds the entry to the session without committing, so it is saved in the
+    same transaction as the change it describes.
+    """
     entity_type = HistoryLog.entity_type_of(subject)
     reference_id, reference_extra = HistoryLog.reference_of(subject)
 
@@ -23,14 +26,13 @@ def log(subject, *, author=None, before=None, after=None):
         if not before and not after:
             return
 
-    entry = HistoryLog(
-        type=entity_type,
-        reference_id=reference_id,
-        reference_extra=reference_extra,
-        author=author,
-        before=before,
-        after=after,
+    session.add(
+        HistoryLog(
+            type=entity_type,
+            reference_id=reference_id,
+            reference_extra=reference_extra,
+            author=author,
+            before=before,
+            after=after,
+        )
     )
-    with db.session() as s:
-        s.add(entry)
-        s.commit()

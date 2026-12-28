@@ -12,7 +12,7 @@ def visit_bills(visit_id):
 
     with app.session() as s:
         visit = s.query(Visit).filter_by(id=visit_id).first()
-        visitor = visit.visitor
+        visit_name = visit.display_name
         opening = visit.opening
         opening_date = opening.start
         linked_refs = {b.reference for b in visit.bills}
@@ -34,7 +34,7 @@ def visit_bills(visit_id):
     return app.render(
         "bills",
         visit_id=visit_id,
-        visitor=visitor,
+        visit_name=visit_name,
         opening_date=opening_date,
         transactions=transactions,
         linked_refs=linked_refs,

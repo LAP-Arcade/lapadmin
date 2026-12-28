@@ -30,6 +30,16 @@ except ModuleNotFoundError as e:
     ) from e
 
 
+# locks on transaction start rather than only between WRITEs
+@sa.event.listens_for(engine, "begin")
+def _begin_immediate(connection):
+    if connection.get_execution_options().get("immediate"):
+        connection.exec_driver_sql("BEGIN IMMEDIATE")
+
+
+immediate_engine = engine.execution_options(immediate=True)
+
+
 class Session(Session):
     @dataclass
     class GetOrCreate:
@@ -47,8 +57,8 @@ class Session(Session):
         return self.GetOrCreate(instance, True)
 
 
-def session(**kwargs) -> Session:
-    return Session(bind=engine, **kwargs)
+def session(*, immediate=False, **kwargs) -> Session:
+    return Session(bind=immediate_engine if immediate else engine, **kwargs)
 
 
 def to_json(value):
@@ -132,8 +142,7 @@ from .auth_token import AuthToken  # noqa: E402 F401
 from .availability import Availability  # noqa: E402 F401
 from .bill import Bill  # noqa: E402 F401
 from .history import Historized, HistoryLog  # noqa: E402 F401
+from .member import Member  # noqa: E402 F401
 from .opening import Opening  # noqa: E402 F401
-from .relationships.visit import Visit  # noqa: E402 F401
-from .staff import Staff  # noqa: E402 F401
-from .staffing import Staffing  # noqa: E402 F401
-from .visitor import Visitor  # noqa: E402 F401
+from .preferred_availability import PreferredAvailability  # noqa: E402 F401
+from .visit import Visit  # noqa: E402 F401

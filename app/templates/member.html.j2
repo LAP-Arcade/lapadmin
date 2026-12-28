@@ -1,5 +1,5 @@
 {% extends "base.html.j2" %}
-{% set page_title = title if title else "Visiteur #" ~ visitor.id ~ " " ~ visitor.short_name %}
+{% set page_title = title if title else "Membre #" ~ member.id ~ " " ~ member.short_name %}
 
 {% block styles %}
 <style>
@@ -41,14 +41,14 @@
 <div class="container">
     {% if title %}
     <h1>{{ title }}</h1>
-    {% elif visitor %}
-    <h1>Visiteur #{{ visitor.id }} <small>{{ visitor.short_name }}</small></h1>
+    {% elif member %}
+    <h1>Membre #{{ member.id }} <small>{{ member.short_name }}</small></h1>
     {% endif %}
 
     {% include "_form_errors.html.j2" %}
 
     <div class="widget">
-        <form method="post" id="visitor-form">
+        <form method="post" id="member-form">
         {{ form.hidden_tag() }}
         <div class="row">
             <div class="input-field col s12 m6">
@@ -73,31 +73,43 @@
         <div class="row">
             <div class="col s12">
                 <label>
-                    {% if visitor and visitor.member_since %}
+                    {% if member and member.member_since %}
                     {{ form.is_member(checked=true, disabled=true) }}
-                    <span>{{ form.is_member.label.text }} depuis le {{ visitor.member_since.strftime('%d/%m/%Y') }}</span>
+                    <span>{{ form.is_member.label.text }} depuis le {{ member.member_since.strftime('%d/%m/%Y') }}</span>
                     {% else %}
                     {{ form.is_member() }}
                     <span>{{ form.is_member.label.text }}</span>
                     {% endif %}
                 </label>
             </div>
+            <div class="col s12">
+                <label>
+                    {{ form.is_staff() }}
+                    <span>{{ form.is_staff.label.text }}</span>
+                </label>
+            </div>
+        </div>
+        <div class="row">
+            <div class="input-field col s12 m6">
+                {{ form.discord_id.label }}
+                {{ form.discord_id(inputmode="numeric") }}
+            </div>
         </div>
         </form>
 
-        {% if visitor %}
-        {% if visitor.self_edit_uuid %}
-        {% set self_edit_url = url_for('visitor_self_edit', uuid=visitor.self_edit_uuid, _external=True) %}
+        {% if member %}
+        {% if member.self_edit_uuid %}
+        {% set self_edit_url = url_for('member_self_edit', uuid=member.self_edit_uuid, _external=True) %}
         <div class="row valign-wrapper" style="margin-bottom: 1.5em;">
             <span style="margin-right: 0.5em;">Lien d'édition à usage unique :</span>
             <a href="{{ self_edit_url }}" target="_blank" id="self-edit-url" style="word-break: break-all; flex: 1 1 auto;">{{ self_edit_url }}</a>
             <a class="btn-flat btn-small waves-effect" onclick="copySelfEditUrl()" title="Copier le lien">
                 <i class="material-icons grey-text text-darken-1">content_copy</i>
             </a>
-            <a class="btn-flat btn-small waves-effect" href="{{ url_for('visitor_self_edit_qr', uuid=visitor.self_edit_uuid) }}" target="_blank" title="Afficher le QR code">
+            <a class="btn-flat btn-small waves-effect" href="{{ url_for('member_self_edit_qr', uuid=member.self_edit_uuid) }}" target="_blank" title="Afficher le QR code">
                 <i class="material-icons grey-text text-darken-1">qr_code_2</i>
             </a>
-            <form method="post" action="{{ url_for('.visitor_self_edit_link_delete', id=visitor.id) }}" style="display: inline;" onsubmit="return confirm('Supprimer ce lien d\'édition ?');">
+            <form method="post" action="{{ url_for('.member_self_edit_link_delete', id=member.id) }}" style="display: inline;" onsubmit="return confirm('Supprimer ce lien d\'édition ?');">
                 {{ self_edit_link_form.hidden_tag() }}
                 <button class="btn-flat btn-small waves-effect self-edit-delete-btn" type="submit" title="Supprimer le lien">
                     <i class="material-icons grey-text text-darken-1">delete</i>
@@ -111,7 +123,7 @@
             }
         </script>
         {% else %}
-        <form method="post" action="{{ url_for('.visitor_self_edit_generate', id=visitor.id) }}" style="margin-bottom: 1.5em;">
+        <form method="post" action="{{ url_for('.member_self_edit_generate', id=member.id) }}" style="margin-bottom: 1.5em;">
             {{ self_edit_link_form.hidden_tag() }}
             <button class="btn-small waves-effect waves-light blue" type="submit">
                 Générer un lien d'édition à usage unique
@@ -122,19 +134,19 @@
         {% endif %}
 
         <div class="form-actions">
-            <button class="btn waves-effect waves-light" type="submit" form="visitor-form" name="action">Enregistrer
+            <button class="btn waves-effect waves-light" type="submit" form="member-form" name="action">Enregistrer
                 <i class="material-icons right">send</i>
             </button>
 
-            {% if visitor %}
-            <a href="{{ url_for('.visitor_delete', id=visitor.id) }}" class="btn waves-effect waves-light red darken-1">Supprimer
+            {% if member %}
+            <a href="{{ url_for('.member_delete', id=member.id) }}" class="btn waves-effect waves-light red darken-1">Supprimer
                 <i class="material-icons right">delete</i>
             </a>
             {% endif %}
         </div>
     </div>
 
-    {% if visitor %}
+    {% if member %}
     <div class="widget">
         <h2>Visites</h2>
         <p>

@@ -11,17 +11,36 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/css/materialize.min.css">
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
     <style>
+        /* Palette inspired by https://p.eagate.573.jp/game/dan/1st/entrance.html */
+        :root {
+            --lap-ink: #1c1b21;
+            --lap-night: #060803;
+            --lap-slate: #1d2a3c;
+            --lap-navy: #11116b;
+            --lap-magenta: #ff00ff;
+            --lap-magenta-mid: #dc0cdc;
+            --lap-magenta-deep: #b51ab5;
+            --lap-magenta-dark: #8e148e;
+            --lap-magenta-tint: rgba(181, 26, 181, 0.25);
+            --lap-magenta-gradient: linear-gradient(90deg, var(--lap-magenta-deep) 0%, var(--lap-magenta) 100%);
+            --lap-cream: #fcffe9;
+            --lap-lavender: #f0edf3;
+        }
+
         * {
             box-sizing: border-box;
         }
 
         body {
-            background: #f4f4f4;
+            background:
+                linear-gradient(color-mix(in srgb, var(--lap-lavender) 70%, transparent) 0 0),
+                url("{{ url_for('static', filename='bg.jpg') }}") var(--lap-lavender);
             height: 100vh;
         }
 
         a {
             cursor: pointer;
+            color: var(--lap-magenta-deep);
         }
 
 
@@ -33,22 +52,140 @@
             text-decoration: none;
         }
 
+        .avatar {
+            border-radius: 50%;
+            object-fit: cover;
+            vertical-align: middle;
+            background: var(--lap-lavender);
+        }
+
+        .avatar-stack {
+            display: inline-flex;
+            align-items: center;
+            vertical-align: middle;
+        }
+
+        .avatar-stack > * + * {
+            margin-left: -4px;
+        }
+
+        .avatar-stack > * {
+            box-shadow: 0 0 0 1.5px white;
+        }
+
+        .avatar-more {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            background: var(--lap-ink);
+            color: white;
+            font-size: 0.6rem;
+        }
+
         span.badge {
             float: unset;
             color: white;
             font-weight: 300;
             font-size: 0.8rem;
-            background-color: #26a69a;
+            background-color: var(--lap-magenta-deep);
             border-radius: 2px;
+        }
+
+        nav {
+            position: relative;
+            color: var(--lap-cream);
+            background: linear-gradient(90deg, var(--lap-slate) 0%, var(--lap-night) 22%, var(--lap-night) 70%, var(--lap-navy) 100%);
+        }
+
+        nav::after {
+            content: '';
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 3px;
+            background: var(--lap-magenta-gradient);
+        }
+
+        nav .brand-logo,
+        nav ul a {
+            color: var(--lap-cream);
+        }
+
+        nav ul a:hover {
+            background: var(--lap-magenta-gradient);
+            text-decoration: none;
+        }
+
+        .sidenav {
+            display: flex;
+            flex-direction: column;
+            background-color: var(--lap-ink);
+            /* Materialize makes the sidenav 60px taller than the screen, and
+               pads it by the same amount, so the padding alone is offscreen */
+            padding-bottom: calc(60px + 2rem + env(safe-area-inset-bottom));
+        }
+
+        /* Rather than justify-content: flex-end, which would make the top
+           items unreachable if the list ever overflows */
+        .sidenav > li:first-child {
+            margin-top: auto;
+        }
+
+        .sidenav .sidenav-user {
+            margin-top: 1.5rem;
+        }
+
+        .sidenav .sidenav-user-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.75em;
+        }
+
+        .sidenav li > a {
+            color: var(--lap-cream);
+        }
+
+        .sidenav li > a:hover {
+            background: var(--lap-magenta-gradient);
+            text-decoration: none;
+        }
+
+        @font-face {
+            font-family: Modern;
+            src: url("{{ url_for('static', filename='modern.woff2') }}") format("woff2");
+            font-weight: 100 900;
+            font-display: swap;
         }
 
         nav .brand-logo {
             left: 0;
             transform: none;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            height: 100%;
+            font-family: Modern, sans-serif;
+            font-size: 1.75rem;
+        }
+
+        nav .nav-user {
+            padding: 0 0.5em;
+        }
+
+        #user-menu .user-menu-name > span {
+            color: var(--lap-ink);
+            font-weight: 500;
+        }
+
+        nav .brand-logo img {
+            height: 40px;
+            width: auto;
         }
 
         code {
-            background: #f4f4f4;
+            background: var(--lap-lavender);
             padding: 0.2em 0.4em;
             border-radius: 3px;
             font-size: 0.9em;
@@ -123,6 +260,105 @@
             text-transform: none;
         }
 
+        :is(.btn, .btn-large, .btn-small, .btn-floating):not(.btn-flat) {
+            background-color: var(--lap-magenta-deep);
+        }
+
+        :is(.btn, .btn-large, .btn-small, .btn-floating):not(.btn-flat):hover {
+            background-color: var(--lap-magenta-mid);
+        }
+
+        :is(.btn, .btn-large, .btn-small, .btn-floating):not(.btn-flat):focus {
+            background-color: var(--lap-magenta-dark);
+        }
+
+        input:not([type]):focus:not([readonly]),
+        input[type=text]:not(.browser-default):focus:not([readonly]),
+        input[type=password]:not(.browser-default):focus:not([readonly]),
+        input[type=email]:not(.browser-default):focus:not([readonly]),
+        input[type=url]:not(.browser-default):focus:not([readonly]),
+        input[type=time]:not(.browser-default):focus:not([readonly]),
+        input[type=date]:not(.browser-default):focus:not([readonly]),
+        input[type=datetime]:not(.browser-default):focus:not([readonly]),
+        input[type=datetime-local]:not(.browser-default):focus:not([readonly]),
+        input[type=tel]:not(.browser-default):focus:not([readonly]),
+        input[type=number]:not(.browser-default):focus:not([readonly]),
+        input[type=search]:not(.browser-default):focus:not([readonly]),
+        textarea.materialize-textarea:focus:not([readonly]),
+        .select-wrapper input.select-dropdown:focus {
+            border-bottom: 1px solid var(--lap-magenta-deep);
+            box-shadow: 0 1px 0 0 var(--lap-magenta-deep);
+        }
+
+        input:not([type]):focus:not([readonly]) + label,
+        input[type=text]:not(.browser-default):focus:not([readonly]) + label,
+        input[type=password]:not(.browser-default):focus:not([readonly]) + label,
+        input[type=email]:not(.browser-default):focus:not([readonly]) + label,
+        input[type=url]:not(.browser-default):focus:not([readonly]) + label,
+        input[type=time]:not(.browser-default):focus:not([readonly]) + label,
+        input[type=date]:not(.browser-default):focus:not([readonly]) + label,
+        input[type=datetime]:not(.browser-default):focus:not([readonly]) + label,
+        input[type=datetime-local]:not(.browser-default):focus:not([readonly]) + label,
+        input[type=tel]:not(.browser-default):focus:not([readonly]) + label,
+        input[type=number]:not(.browser-default):focus:not([readonly]) + label,
+        input[type=search]:not(.browser-default):focus:not([readonly]) + label,
+        textarea.materialize-textarea:focus:not([readonly]) + label,
+        .input-field .prefix.active {
+            color: var(--lap-magenta-deep);
+        }
+
+        [type="checkbox"]:checked + span:not(.lever):before {
+            border-right-color: var(--lap-magenta-deep);
+            border-bottom-color: var(--lap-magenta-deep);
+        }
+
+        [type="checkbox"]:indeterminate + span:not(.lever):before {
+            border-right-color: var(--lap-magenta-deep);
+        }
+
+        .dropdown-content li > a,
+        .dropdown-content li > span,
+        .collection a.collection-item,
+        .secondary-content {
+            color: var(--lap-magenta-deep);
+        }
+
+        .collection .collection-item.active {
+            background-color: var(--lap-magenta-deep);
+            color: white;
+        }
+
+        .datepicker-date-display,
+        .timepicker-digital-display {
+            background-color: var(--lap-ink);
+            color: var(--lap-cream);
+        }
+
+        .datepicker-table td.is-today,
+        .datepicker-cancel, .datepicker-clear, .datepicker-today, .datepicker-done,
+        .timepicker-close {
+            color: var(--lap-magenta-deep);
+        }
+
+        .datepicker-table td.is-selected {
+            background-color: var(--lap-magenta-deep);
+            color: white;
+        }
+
+        .datepicker-day-button:focus,
+        .timepicker-tick.active, .timepicker-tick:hover {
+            background-color: var(--lap-magenta-tint);
+        }
+
+        .timepicker-canvas line {
+            stroke: var(--lap-magenta-deep);
+        }
+
+        .timepicker-canvas-bearing,
+        .timepicker-canvas-bg {
+            fill: var(--lap-magenta-deep);
+        }
+
         @media only screen and (max-width: 600px) {
             .form-actions {
                 display: flex;
@@ -141,19 +377,48 @@
     {% block styles %}{% endblock %}
 </head>
 <body>
-    <nav>
-        <div class="nav-wrapper container">
-            <a href="{{ url_for('.index') }}" class="brand-logo">LAPAdmin</a>
-            <a href="#" data-target="mobile-nav" class="sidenav-trigger right hide-on-large-only">
-                <i class="material-icons" aria-label="Menu">menu</i>
-            </a>
-            <ul class="right hide-on-med-and-down">
-                {% include "_nav_links.html.j2" %}
-            </ul>
-        </div>
-    </nav>
+    <div class="navbar-fixed">
+        <nav>
+            <div class="nav-wrapper container">
+                <a href="{{ url_for('.index') }}" class="brand-logo"><img src="{{ url_for('static', filename='mottie.png') }}" alt="" width="128" height="154">LAP'Admin</a>
+                {% if request.user %}
+                {% from "_avatar.html.j2" import avatar %}
+                {# First in the DOM so it floats as the rightmost element #}
+                <ul class="right hide-on-med-and-down">
+                    <li>
+                        <a class="dropdown-trigger nav-user" href="#" data-target="user-menu" title="{{ request.user }}">
+                            {{ avatar(request.user, 36) }}
+                        </a>
+                    </li>
+                </ul>
+                <ul id="user-menu" class="dropdown-content">
+                    <li class="user-menu-name"><span>{{ request.user }}</span></li>
+                    <li class="divider" tabindex="-1"></li>
+                    <li><a href="{{ url_for('logout') }}"><i class="material-icons">logout</i>Se déconnecter</a></li>
+                </ul>
+                {% endif %}
+                <a href="#" data-target="mobile-nav" class="sidenav-trigger right hide-on-large-only">
+                    <i class="material-icons" aria-label="Menu">menu</i>
+                </a>
+                <ul class="right hide-on-med-and-down">
+                    {% include "_nav_links.html.j2" %}
+                </ul>
+            </div>
+        </nav>
+    </div>
     <ul class="sidenav" id="mobile-nav">
         {% include "_nav_links.html.j2" %}
+        {% if request.user %}
+        <li class="sidenav-user">
+            <a href="#" class="sidenav-user-toggle" aria-expanded="false" aria-controls="sidenav-logout">
+                {{ avatar(request.user, 32, decorative=true) }}
+                {{ request.user }}
+            </a>
+        </li>
+        <li id="sidenav-logout" hidden>
+            <a href="{{ url_for('logout') }}"><i class="material-icons">logout</i>Se déconnecter</a>
+        </li>
+        {% endif %}
     </ul>
     <div class="container">
         {% for category, message in get_flashed_messages(with_categories=true) %}
@@ -170,7 +435,7 @@
         {% endmacro %}
         <div class="flash {{ category }} card-panel {{ get_category_class(category) }}">
             <span class="content">
-                {{ message | e }}
+                {{ message }}
             </span>
             <span class="flash-close">
                 <span class="material-icons icon">close</span>
@@ -197,6 +462,23 @@
 
             M.Sidenav.init(document.querySelectorAll('.sidenav'), {
                 edge: 'right',
+            });
+
+            for (const toggle of document.querySelectorAll('.sidenav-user-toggle')) {
+                toggle.addEventListener('click', (event) => {
+                    event.preventDefault();
+                    const logout = document.getElementById(toggle.getAttribute('aria-controls'));
+                    logout.hidden = !logout.hidden;
+                    toggle.setAttribute('aria-expanded', !logout.hidden);
+                });
+            }
+
+            M.Dropdown.init(document.querySelectorAll('.nav-user'), {
+                // Out of the nav, whose link styles would apply to the menu
+                container: document.body,
+                alignment: 'right',
+                constrainWidth: false,
+                coverTrigger: false,
             });
 
             M.Tooltip.init(document.querySelectorAll('.tooltipped'));

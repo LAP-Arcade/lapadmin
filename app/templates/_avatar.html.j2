@@ -1,0 +1,11 @@
+{% macro avatar(member, size=20, decorative=false) -%}
+<img
+    class="avatar"
+    src="{{ member.avatar_url }}"
+    alt="{{ '' if decorative else member }}"
+    title="{{ member }}"
+    width="{{ size }}"
+    height="{{ size }}"
+    loading="lazy"
+>
+{%- endmacro %}

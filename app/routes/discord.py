@@ -4,7 +4,7 @@ import flask
 import requests
 
 from app import app
-from app.db import AuthToken, Staff
+from app.db import AuthToken, Member
 
 
 @app.route("/login/")
@@ -56,13 +56,30 @@ def discord_callback():
     data = response.json()
 
     with app.session() as s:
-        staff = s.query(Staff).filter_by(discord_id=data["id"]).first()
-        if not staff:
+        member = (
+            s.query(Member)
+            .filter(Member.is_staff, Member.discord_id == data["id"])
+            .first()
+        )
+        if not member:
             raise ValueError("Discord user is not a staff member")
-        token = AuthToken(staff=staff)
+        member.discord_avatar = data.get("avatar")
+        token = AuthToken(member=member)
         s.add(token)
         s.commit()
         cookie = token.cookie
     redirect = app.redirect("private.index")
     redirect.set_cookie("auth", cookie)
     return redirect
+
+
+@app.route("/logout/")
+def logout():
+    if cookie := flask.request.cookies.get("auth"):
+        with app.session() as s:
+            if token := AuthToken.validate(s, cookie):
+                s.delete(token)
+                s.commit()
+    response = flask.make_response(app.render("logged_out"))
+    response.delete_cookie("auth")
+    return response

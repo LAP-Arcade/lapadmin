@@ -6,10 +6,10 @@ from sqlalchemy.ext.hybrid import hybrid_property
 from . import Column, Id, Table, column, relation
 
 if TYPE_CHECKING:
-    from . import Visit
+    from . import AuthToken, Availability, Visit
 
 
-class Visitor(Table, Id):
+class Member(Table, Id):
     _first_name: Column[str] = column("first_name", nullable=True)
     _last_name: Column[str] = column("last_name", nullable=True)
     _nick: Column[str] = column("nick", nullable=True)
@@ -17,11 +17,14 @@ class Visitor(Table, Id):
     member_since: Column[date | None] = column(nullable=True, default=None)
     deleted_at: Column[datetime | None] = column(nullable=True, default=None)
     self_edit_uuid: Column[str | None] = column(nullable=True, default=None)
+    is_staff: Column[bool] = column(default=False)
+    discord_id: Column[str | None] = column(unique=True)
+    discord_avatar: Column[str | None]
 
     visits: Column[list["Visit"]] = relation(
         "Visit",
-        foreign_keys="Visit.visitor_id",
-        back_populates="visitor",
+        foreign_keys="Visit.member_id",
+        back_populates="member",
         cascade="all, delete-orphan",
     )
     invitees: Column[list["Visit"]] = relation(
@@ -29,6 +32,12 @@ class Visitor(Table, Id):
         foreign_keys="Visit.invited_by_id",
         back_populates="invited_by",
         cascade="all, delete-orphan",
+    )
+    tokens: Column[list["AuthToken"]] = relation(
+        "AuthToken", back_populates="member"
+    )
+    availabilities: Column[list["Availability"]] = relation(
+        "Availability", back_populates="member"
     )
 
     @hybrid_property
@@ -107,6 +116,20 @@ class Visitor(Table, Id):
         return name or "Empty"
 
     @property
+    def avatar_url(self) -> str:
+        return self.get_avatar_url()
+
+    def get_avatar_url(self, size=64) -> str:
+        if self.discord_id and self.discord_avatar:
+            return (
+                "https://cdn.discordapp.com/avatars/"
+                f"{self.discord_id}/{self.discord_avatar}.png?size={size}"
+            )
+        # Same default Discord picks for users without an avatar
+        index = (int(self.discord_id) >> 22) % 6 if self.discord_id else 0
+        return f"https://cdn.discordapp.com/embed/avatars/{index}.png"
+
+    @property
     def input(self):
         return f"{self} (#{self.id})"
 
@@ -136,14 +159,11 @@ class Visitor(Table, Id):
         return self.short_name
 
 
-def get_input_list():
+def get_input_list(staff_only=False):
     from app import app
 
     with app.session() as s:
-        return [
-            v.input
-            for v in sorted(
-                s.query(Visitor).filter(~Visitor.is_deleted),
-                key=lambda x: str(x).lower(),
-            )
-        ]
+        query = s.query(Member).filter(~Member.is_deleted)
+        if staff_only:
+            query = query.filter(Member.is_staff)
+        return [v.input for v in sorted(query, key=lambda x: str(x).lower())]

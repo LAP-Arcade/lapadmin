@@ -28,7 +28,7 @@ except ModuleNotFoundError as e:
 from argparse import ArgumentParser
 
 from app import create_app
-from app.db import Visitor
+from app.db import Member
 
 parser = ArgumentParser()
 parser.add_argument("--port", type=int, default=5000)
@@ -38,10 +38,10 @@ args = parser.parse_args()
 app = create_app(debug=True)
 
 with app.session() as s:
-    if not s.query(Visitor).count():
-        print("Visitor table is empty, importing visitors from gsheet...")
+    if not s.query(Member).count():
+        print("Member table is empty, importing members from gsheet...")
         subprocess.run(
-            [Path(sys.executable).parent / "flask", "import", "visitors"],
+            [Path(sys.executable).parent / "flask", "import", "members"],
             check=True,
         )
 app.run(host=args.host, port=args.port)

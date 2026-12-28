@@ -1,0 +1,115 @@
+{% with member = visit.member %}
+<li
+    class="
+        visit
+        collection-item
+        {% if visit.is_staffing %}staffing{% elif visit.paid %}paid{% else %}unpaid{% endif %}
+        {% if visit.entry %}has-entry{% endif %}
+        {% if visit.finished %}finished{% endif %}
+        {% if not visit.note %}note-empty{% endif %}
+        {% if member and member.is_incomplete %}incomplete{% endif %}
+        {% if member and not member.member_since %}not-member{% endif %}
+        {% if not visit.bills %}no-bills{% endif %}
+        "
+    data-visit-id="{{ visit.id }}"
+>
+    {% if visit.is_staffing %}
+    <img class="staffing-avatar" src="{{ member.get_avatar_url(128) }}" alt="" loading="lazy">
+    {% endif %}
+    <span class="right actions">
+        <a href="{{ url_for('.visit_bills', visit_id=visit.id) }}" title="Lier factures" style="vertical-align:middle;margin-left:0.5em;">
+            <i class="material-icons" style="font-size:1.1em;">receipt</i> Factures ({{ visit.bills | length }})
+        </a>
+        -
+        {% if not visit.invited_by %}
+        <a class="add-invitee" data-url="{{ url_for('.add_invitee', opening_id=visit.opening_id, member_id=member.id) }}">Ajouter un +1</a>
+        -
+        {% endif %}
+        <span class="entry-actions">
+            <input
+                class="entry-time"
+                {% if visit.entry %}
+                value="{{ '%02d' % visit.entry.hour }}:{{ '%02d' % visit.entry.minute }}"
+                {% endif %}
+            >
+            <a class="mark-now">
+                <i class="material-icons">timer</i>
+            </a>
+        </span>
+        -
+        <span class="exit-actions">
+            <input
+                class="exit-time"
+                {% if visit.exit %}
+                value="{{ '%02d' % visit.exit.hour }}:{{ '%02d' % visit.exit.minute }}"
+                {% endif %}
+            >
+            <a class="mark-now">
+                <i class="material-icons">timer</i>
+            </a>
+        </span>
+        <a class="delete">
+            <i class="material-icons">delete</i>
+        </a>
+    </span>
+    <span class="member-name">
+        {% if visit.invited_by %}
+        <span class="title">{{ visit.display_name }}</span>
+        {% else %}
+        {% include "_member_item.html.j2" %}
+        {% if not member.is_deleted %}
+        <a href="{{ url_for('.member_edit', id=member.id) }}">
+            <i class="material-icons">edit</i>
+        </a>
+        {% endif %}
+        {% endif %}
+        {% if not visit.is_staffing %}
+        <span class="badge red unpaid-badge">
+            Impayé
+        </span>
+        <span class="badge red no-bill-badge">
+            0 facture
+        </span>
+        <span class="badge orange incomplete-badge">
+            Incomplet
+        </span>
+        <span class="badge red not-member-badge">
+            Non adhérent
+        </span>
+        {% endif %}
+        <a class="delete mobile-delete">
+            <i class="material-icons">delete</i>
+        </a>
+    </span>
+    <span class="logs">
+    </span>
+    {% if not visit.is_staffing %}
+    <div class="billing-info">
+        <header>Prix de la visite</header>
+        <span class="duration-display">
+            {% if visit.billed_duration is not none %}
+            {{ visit.duration | format_duration }} &rarr; {{ visit.billed_duration | format_duration }}
+            {% endif %}
+        </span>
+        =
+        <input
+            class="billed-amount{% if visit.billed_amount is not none %} overridden{% endif %}"
+            type="number"
+            step="0.5"
+            min="0"
+            value="{{ '%.2f' | format(visit.effective_price) if visit.effective_price is not none else '' }}"
+            data-computed="{{ '%.2f' | format(visit.computed_price) if visit.computed_price is not none else '' }}"
+        > &euro;
+        <label class="paid-label">
+            <input type="checkbox" class="paid-checkbox" {% if visit.paid %}checked{% endif %}>
+            Payé
+        </label>
+    </div>
+    {% endif %}
+    <textarea class="note" placeholder="Note...">{{ visit.note or '' }}</textarea>
+    <span class="note-add">+ Écrire une note...</span>
+    {% with logs = visit.history %}
+    {% include "_history.html.j2" %}
+    {% endwith %}
+</li>
+{% endwith %}

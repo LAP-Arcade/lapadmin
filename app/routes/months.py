@@ -1,3 +1,4 @@
+import collections
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -6,7 +7,7 @@ import sqlalchemy.orm
 from arrow import Arrow
 
 from app import app, private
-from app.db import Availability, Opening
+from app.db import Availability, Opening, PreferredAvailability
 
 
 def get_calendar_start(month: Arrow) -> Arrow:
@@ -47,10 +48,11 @@ class Day:
         return len([a for a in self.availabilities if a.type in types])
 
     @property
-    def is_private_only(self):
-        return bool(self.openings) and all(
-            opening.scope == Opening.Scope.PRIVATE for opening in self.openings
-        )
+    def opening_counts_by_scope(self) -> dict[Opening.Scope, int]:
+        counts = collections.Counter(opening.scope for opening in self.openings)
+        return {
+            scope: counts[scope] for scope in Opening.Scope if counts[scope]
+        }
 
     def __str__(self):
         return self.date.format("D")
@@ -94,7 +96,7 @@ def calendar_month(month):
                 Availability.date >= start.date(),
                 Availability.date < end.date(),
             )
-            .options(sqlalchemy.orm.selectinload(Availability.staff))
+            .options(sqlalchemy.orm.selectinload(Availability.member))
             .all()
         )
     for availability in availabilities:
@@ -108,7 +110,7 @@ def calendar_month(month):
         availabilities = availabilities_by_day.get(day.format("MMDD"), [])
         me = None
         for availability in availabilities:
-            if availability.staff_id == flask.request.user.id:
+            if availability.member_id == flask.request.user.id:
                 me = availability.type
                 break
         days.append(
@@ -120,9 +122,20 @@ def calendar_month(month):
             )
         )
 
+    with app.session() as s:
+        preferred_availabilities = (
+            s.query(PreferredAvailability)
+            .filter_by(member_id=flask.request.user.id)
+            .all()
+        )
+    preferred_week = [""] * 7
+    for preferred in preferred_availabilities:
+        preferred_week[preferred.weekday] = preferred.type
+
     return app.render(
         "calendar",
         days=days,
+        preferred_week=preferred_week,
         previous=previous,
         next=next,
         date=date,

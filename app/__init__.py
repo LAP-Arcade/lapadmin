@@ -37,6 +37,11 @@ class App(Flask):
             secret_key_path.write_text(secrets.token_hex())
         self.config["SECRET_KEY"] = secret_key_path.read_text().strip()
 
+    def select_jinja_autoescape(self, filename):
+        if filename is not None and filename.endswith(".html.j2"):
+            return True
+        return super().select_jinja_autoescape(filename)
+
     def redirect(self, route, external=False, code=302, **kwargs):
         external = external or route.split(":")[0] in ("http", "https")
         if not external and not route.startswith("/"):
@@ -97,9 +102,5 @@ def create_app(debug=False):
         app.config["TEMPLATES_AUTO_RELOAD"] = True
 
         db.create_all()
-
-    from app import staff
-
-    staff.reset()
 
     return app

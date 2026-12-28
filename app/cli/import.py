@@ -40,7 +40,7 @@ def is_guest_of_nick(nick: str) -> bool:
     return extract_invited_by_nick(nick) is not None
 
 
-class SheetVisitor(BaseModel):
+class SheetMember(BaseModel):
     last_name: str | None = Field(validation_alias="Nom")
     email: str | None = Field(validation_alias="Email")
     first_name: str | None = Field(validation_alias="Prénom")
@@ -108,7 +108,7 @@ NICK_OVERRIDES = {
 
 # Nicks that were renamed in the sheet at some point, without a stable id to
 # match the old and new row - map the new nick to old nick(s) also in use.
-# Used for matching/lookup fallback in both visitors() and openings().
+# Used for matching/lookup fallback in both members() and openings().
 NICK_ALIASES = {
     "Meta": ["Meta-Link"],
     "Kone": ["oneyu"],
@@ -129,7 +129,7 @@ NICK_ALIASES_REVERSE = {
 }
 
 # Subset of confirmed renames (not just day-sheet spelling variants) that
-# visitors() should actually apply to the db when found.
+# members() should actually apply to the db when found.
 NICK_RENAMES = {
     "Meta": ["Meta-Link"],
     "Kone": ["oneyu"],
@@ -137,10 +137,10 @@ NICK_RENAMES = {
     "Xjemomo": ["Yumeko"],
 }
 
-# Known cases where a nick-only stub Visitor and a separate Visitor with the
+# Known cases where a nick-only stub Member and a separate Member with the
 # real name/email are actually the same person - merge the stub into the
-# email-matched Visitor and delete the stub. "first_name" optionally
-# overrides the kept visitor's first name (e.g. a misspelled duplicate row).
+# email-matched Member and delete the stub. "first_name" optionally
+# overrides the kept member's first name (e.g. a misspelled duplicate row).
 MERGE_NICK_INTO_EMAIL = {
     "yozakura": {"email": "zzzbbr2003@gmail.com"},
     "Razmotte": {"email": "spoonies@hotmail.fr", "first_name": "Morgan"},
@@ -148,9 +148,9 @@ MERGE_NICK_INTO_EMAIL = {
 }
 
 
-def merge_visitor_duplicate(s, keep, remove):
+def merge_member_duplicate(s, keep, remove):
     for visit in list(remove.visits):
-        visit.visitor = keep
+        visit.member = keep
     for visit in list(remove.invitees):
         visit.invited_by = keep
     if not keep.nick and remove.nick:
@@ -159,123 +159,117 @@ def merge_visitor_duplicate(s, keep, remove):
 
 
 @import_.command()
-def visitors():
+def members():
     if not gsheet.is_ready:
         print("Google Sheets module is not ready")
         return
 
-    from app.db import Visitor
+    from app.db import Member
 
     created = []
     sheet = gsheet.gc.open("Visiteurs")
     worksheet = sheet.get_worksheet(0)
     print("Got sheet", worksheet)
     expected_headers = [
-        field.validation_alias for field in SheetVisitor.model_fields.values()
+        field.validation_alias for field in SheetMember.model_fields.values()
     ]
     for row in worksheet.get_all_records(expected_headers=expected_headers):
-        sheet_visitor = SheetVisitor(**row)
-        if sheet_visitor.is_empty:
+        sheet_member = SheetMember(**row)
+        if sheet_member.is_empty:
             print("Skipping empty row", row)
             continue
         with app.session() as s:
-            merge_info = MERGE_NICK_INTO_EMAIL.get(sheet_visitor.nick)
+            merge_info = MERGE_NICK_INTO_EMAIL.get(sheet_member.nick)
             if merge_info:
-                nick_visitor = (
-                    s.query(Visitor).filter_by(nick=sheet_visitor.nick).first()
+                nick_member = (
+                    s.query(Member).filter_by(nick=sheet_member.nick).first()
                 )
-                email_visitor = (
-                    s.query(Visitor)
-                    .filter_by(email=merge_info["email"])
-                    .first()
+                email_member = (
+                    s.query(Member).filter_by(email=merge_info["email"]).first()
                 )
                 if (
-                    nick_visitor
-                    and email_visitor
-                    and nick_visitor.id != email_visitor.id
+                    nick_member
+                    and email_member
+                    and nick_member.id != email_member.id
                 ):
-                    print(f"  Merging {nick_visitor} into {email_visitor}")
-                    merge_visitor_duplicate(
-                        s, keep=email_visitor, remove=nick_visitor
+                    print(f"  Merging {nick_member} into {email_member}")
+                    merge_member_duplicate(
+                        s, keep=email_member, remove=nick_member
                     )
                     if "first_name" in merge_info:
-                        email_visitor.first_name = merge_info["first_name"]
+                        email_member.first_name = merge_info["first_name"]
                     s.commit()
 
             candidates = {}
-            if sheet_visitor.email:
-                v = (
-                    s.query(Visitor)
-                    .filter_by(email=sheet_visitor.email)
-                    .first()
-                )
+            if sheet_member.email:
+                v = s.query(Member).filter_by(email=sheet_member.email).first()
                 # An email can be shared by different family members - only
                 # trust the match if the first name doesn't conflict (last
                 # name is expected to match for a family sharing an email).
                 name_conflict = (
                     v
-                    and sheet_visitor.first_name
+                    and sheet_member.first_name
                     and v.first_name
-                    and v.first_name != sheet_visitor.first_name
+                    and v.first_name != sheet_member.first_name
                 )
                 if v and not name_conflict:
                     candidates[v.id] = v
-            if sheet_visitor.first_name and sheet_visitor.last_name:
+            if sheet_member.first_name and sheet_member.last_name:
                 v = (
-                    s.query(Visitor)
+                    s.query(Member)
                     .filter(
-                        Visitor.first_name == sheet_visitor.first_name,
-                        Visitor.last_name == sheet_visitor.last_name,
+                        Member.first_name == sheet_member.first_name,
+                        Member.last_name == sheet_member.last_name,
                     )
                     .first()
                 )
                 if v:
                     candidates[v.id] = v
-            if sheet_visitor.nick:
+            if sheet_member.nick:
                 nicks = [
-                    sheet_visitor.nick,
-                    *NICK_ALIASES.get(sheet_visitor.nick, []),
+                    sheet_member.nick,
+                    *NICK_ALIASES.get(sheet_member.nick, []),
                 ]
                 for nick in nicks:
-                    v = s.query(Visitor).filter_by(nick=nick).first()
+                    v = s.query(Member).filter_by(nick=nick).first()
                     if v:
                         candidates[v.id] = v
 
             if len(candidates) > 1:
                 click.secho(
-                    f"  Warning: {sheet_visitor} matches multiple existing"
-                    f" visitors: {list(candidates.values())}",
+                    f"  Warning: {sheet_member} matches multiple existing"
+                    f" members: {list(candidates.values())}",
                     fg="yellow",
                 )
 
-            db_visitor = next(iter(candidates.values()), None)
-            if db_visitor:
+            db_member = next(iter(candidates.values()), None)
+            if db_member:
                 # Only rename known, pre-vetted pairs (NICK_ALIASES) - the
                 # sheet has stale duplicate rows and family members sharing
                 # an email, so blindly syncing on any match would cause
                 # nicks to flip-flop between unrelated rows.
-                if db_visitor.nick in NICK_RENAMES.get(sheet_visitor.nick, []):
+                if db_member.nick in NICK_RENAMES.get(sheet_member.nick, []):
                     print(
-                        f"  Renaming {db_visitor}:"
-                        f" {db_visitor.nick!r} -> {sheet_visitor.nick!r}"
+                        f"  Renaming {db_member}:"
+                        f" {db_member.nick!r} -> {sheet_member.nick!r}"
                     )
-                    db_visitor.nick = sheet_visitor.nick
+                    db_member.nick = sheet_member.nick
                     s.commit()
-                print("Skipping existing user", db_visitor)
+                print("Skipping existing user", db_member)
                 continue
-            print("Creating user", sheet_visitor)
-            db_visitor = Visitor(
-                first_name=sheet_visitor.first_name,
-                last_name=sheet_visitor.last_name,
-                email=sheet_visitor.email,
-                nick=sheet_visitor.nick,
+            print("Creating user", sheet_member)
+            db_member = Member(
+                first_name=sheet_member.first_name,
+                last_name=sheet_member.last_name,
+                email=sheet_member.email,
+                nick=sheet_member.nick,
             )
-            s.add(db_visitor)
+            s.add(db_member)
             s.commit()
-            print("Created user", db_visitor)
-            created.append(db_visitor)
+            print("Created user", db_member)
+            created.append(db_member)
 
-    print("Created", len(created), "visitors")
+    print("Created", len(created), "members")
 
 
 def is_day_worksheet_title(title: str) -> bool:
@@ -312,35 +306,35 @@ def get_cell(row: list[str], columns: dict[str, int], name: str) -> str:
 
 def strip_parenthetical_suffix(nick: str) -> str:
     # Day sheets sometimes annotate the Pseudo cell, e.g. "Princesse (1j
-    # gratos)" - the Visitor's actual nick doesn't include that suffix.
+    # gratos)" - the Member's actual nick doesn't include that suffix.
     if nick.endswith(")") and "(" in nick:
         return nick[: nick.rfind("(")].strip()
     return nick
 
 
-def find_visitor_by_nick(s, Visitor, nick: str):
-    db_visitor = s.query(Visitor).filter_by(nick=nick).first()
+def find_member_by_nick(s, Member, nick: str):
+    db_member = s.query(Member).filter_by(nick=nick).first()
     lookup_nick = strip_parenthetical_suffix(nick)
-    if not db_visitor and lookup_nick != nick:
-        db_visitor = s.query(Visitor).filter_by(nick=lookup_nick).first()
+    if not db_member and lookup_nick != nick:
+        db_member = s.query(Member).filter_by(nick=lookup_nick).first()
     alt_nicks = [
         *NICK_ALIASES.get(lookup_nick, []),
         NICK_ALIASES_REVERSE.get(lookup_nick),
     ]
     for alias in alt_nicks:
-        if db_visitor or not alias:
+        if db_member or not alias:
             break
-        db_visitor = s.query(Visitor).filter_by(nick=alias).first()
-    if not db_visitor:
-        # Some visitors have no nick because it equalled their full name and
-        # got stripped during import (see SheetVisitor.model_post_init) -
+        db_member = s.query(Member).filter_by(nick=alias).first()
+    if not db_member:
+        # Some members have no nick because it equalled their full name and
+        # got stripped during import (see SheetMember.model_post_init) -
         # day-sheets still print the full name as the Pseudo, so fall back
         # to matching on that.
-        for candidate in s.query(Visitor).filter(Visitor.nick.is_(None)):
+        for candidate in s.query(Member).filter(Member.nick.is_(None)):
             if candidate.full_name == lookup_nick:
-                db_visitor = candidate
+                db_member = candidate
                 break
-    return db_visitor
+    return db_member
 
 
 def parse_time_cell(value: str) -> time | None:
@@ -389,7 +383,7 @@ def openings(month=None):
         print("Google Sheets module is not ready")
         return
 
-    from app.db import Opening, Visit, Visitor
+    from app.db import Opening, Visit, Member
 
     if month:
         months = [month]
@@ -434,7 +428,7 @@ def openings(month=None):
                     print("Created opening", opening)
 
                 existing_visits_by_identity = {
-                    (visit.visitor_id, visit.invited_by_id): visit
+                    (visit.member_id, visit.invited_by_id): visit
                     for visit in opening.visits
                 }
 
@@ -446,33 +440,33 @@ def openings(month=None):
                         print("  Skipping placeholder row", nick)
                         continue
 
-                    db_visitor = None
+                    db_member = None
                     invited_by = None
                     if is_guest_of_nick(nick):
                         invited_by_nick = extract_invited_by_nick(nick)
                         if invited_by_nick:
-                            invited_by = find_visitor_by_nick(
-                                s, Visitor, invited_by_nick
+                            invited_by = find_member_by_nick(
+                                s, Member, invited_by_nick
                             )
                         if not invited_by and invited_by_nick:
                             click.secho(
-                                f"  Creating new visitor for inviter"
+                                f"  Creating new member for inviter"
                                 f" {invited_by_nick!r} on {day}",
                                 fg="yellow",
                             )
-                            invited_by = Visitor(nick=invited_by_nick)
+                            invited_by = Member(nick=invited_by_nick)
                             s.add(invited_by)
                             s.flush()
                     else:
-                        db_visitor = find_visitor_by_nick(s, Visitor, nick)
-                        if not db_visitor:
+                        db_member = find_member_by_nick(s, Member, nick)
+                        if not db_member:
                             click.secho(
-                                f"  Creating new visitor for nick {nick!r} on"
+                                f"  Creating new member for nick {nick!r} on"
                                 f" {day}",
                                 fg="yellow",
                             )
-                            db_visitor = Visitor(nick=nick)
-                            s.add(db_visitor)
+                            db_member = Member(nick=nick)
+                            s.add(db_member)
                             s.flush()
 
                     arrival = parse_time_cell(get_cell(row, columns, "Arrivée"))
@@ -500,7 +494,7 @@ def openings(month=None):
                     )
 
                     identity_key = (
-                        db_visitor.id if db_visitor else None,
+                        db_member.id if db_member else None,
                         invited_by.id if invited_by else None,
                     )
                     existing_visit = existing_visits_by_identity.get(
@@ -538,7 +532,7 @@ def openings(month=None):
 
                     visit = Visit(
                         opening=opening,
-                        visitor=db_visitor,
+                        member=db_member,
                         invited_by=invited_by,
                         entry=entry,
                         exit=exit_,

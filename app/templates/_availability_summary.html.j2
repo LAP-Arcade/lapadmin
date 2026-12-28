@@ -1,6 +1,13 @@
+{% from "_avatar.html.j2" import avatar %}
 <span class="staffings" title="{{ day.availabilities | join('\n') }}">
     {% if day.availabilities %}
     {{ day.opening_staff_count }} | {{ day.closing_staff_count }}
-    {% if day.opening_staff_count and day.closing_staff_count %}✅{% endif %}
+    {% set members = day.availabilities | map(attribute='member') | sort(attribute='short_name') %}
+    <span class="avatar-stack">
+        {% for member in members[:3] %}{{ avatar(member, 18) }}{% endfor %}
+        {% if members | length > 3 %}
+        <span class="avatar-more" style="width: 18px; height: 18px">+{{ members | length - 3 }}</span>
+        {% endif %}
+    </span>
     {% endif %}
 </span>

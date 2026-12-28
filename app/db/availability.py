@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from . import Column, ForeignKey, Table, column, relation
 
 if TYPE_CHECKING:
-    from .staff import Staff
+    from .member import Member
 
 
 class Availability(Table):
@@ -15,11 +15,13 @@ class Availability(Table):
         CLOSING = enum.auto()
         ALL_DAY = enum.auto()
 
-    staff_id = column(ForeignKey("staff.id"), primary_key=True)
+    member_id = column(ForeignKey("members.id"), primary_key=True)
     date: Column[datetime.date] = column(primary_key=True)
     type: Column[Type]
 
-    staff: Column["Staff"] = relation("Staff", back_populates="availabilities")
+    member: Column["Member"] = relation(
+        "Member", back_populates="availabilities"
+    )
 
     def __str__(self):
-        return f"{self.staff}: {self.type}"
+        return f"{self.member}: {self.type}"

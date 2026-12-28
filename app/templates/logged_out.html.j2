@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Déconnecté | LAPAdmin</title>
+    <style>
+        html, body {
+            margin: 0;
+            height: 100%;
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1em;
+            padding: 20px;
+            font-family: sans-serif;
+            background: #f0edf3;
+            color: #1c1b21;
+        }
+
+        a {
+            color: #b51ab5;
+        }
+    </style>
+</head>
+<body>
+    <p>Tu es déconnecté·e.</p>
+    <a href="{{ url_for('login') }}">Se reconnecter</a>
+</body>
+</html>

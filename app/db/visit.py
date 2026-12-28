@@ -3,8 +3,8 @@ from __future__ import annotations
 import datetime
 from typing import TYPE_CHECKING
 
-from .. import Column, ForeignKey, Id, Table, column, relation
-from ..history import Historized
+from . import Column, ForeignKey, Id, Table, column, relation
+from .history import Historized
 
 BILLING_SEGMENT_MINUTES = 30
 BILLING_MINIMUM_MINUTES = 10
@@ -12,20 +12,20 @@ BILLING_MAX_MINUTES = 240
 ENTRY_PRICE_PER_HOUR = 3
 
 if TYPE_CHECKING:
-    from .. import Opening, Visitor
-    from ..bill import Bill
+    from . import Member, Opening
+    from .bill import Bill
 
 
 class Visit(Table, Id, Historized):
-    visitor_id = column(ForeignKey("visitors.id"), nullable=True)
+    member_id = column(ForeignKey("members.id"), nullable=True)
     opening_id = column(ForeignKey("openings.id"))
-    invited_by_id = column(ForeignKey("visitors.id"), nullable=True)
+    invited_by_id = column(ForeignKey("members.id"), nullable=True)
 
-    visitor: Column[Visitor | None] = relation(
-        "Visitor", foreign_keys=[visitor_id], back_populates="visits"
+    member: Column[Member | None] = relation(
+        "Member", foreign_keys=[member_id], back_populates="visits"
     )
-    invited_by: Column[Visitor | None] = relation(
-        "Visitor", foreign_keys=[invited_by_id], back_populates="invitees"
+    invited_by: Column[Member | None] = relation(
+        "Member", foreign_keys=[invited_by_id], back_populates="invitees"
     )
     opening: Column[Opening] = relation("Opening", back_populates="visits")
     bills: Column[list[Bill]] = relation(
@@ -39,10 +39,18 @@ class Visit(Table, Id, Historized):
     paid: Column[bool] = column(default=False, nullable=False)
     billed_amount: Column[float] = column(nullable=True)
     note: Column[str] = column(nullable=True)
+    is_staffing: Column[bool] = column(default=False)
 
     @property
-    def reference_visitor(self) -> Visitor | None:
-        return self.visitor or self.invited_by
+    def display_name(self) -> str:
+        if self.invited_by:
+            return f"+1 de {self.invited_by}"
+        return str(self.member)
+
+    @property
+    def sort_key(self) -> str:
+        """Groups +1s right after the visit of who invited them"""
+        return str(self.member or self.invited_by).lower()
 
     @property
     def computed_price(self) -> float | None:

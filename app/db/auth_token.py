@@ -5,21 +5,21 @@ from typing import TYPE_CHECKING
 from . import Column, ForeignKey, Id, Table, column, relation
 
 if TYPE_CHECKING:
-    from .staff import Staff
+    from .member import Member
 
 
 class AuthToken(Table, Id):
-    staff_id = column(ForeignKey("staff.id"))
+    member_id = column(ForeignKey("members.id"))
     token: Column[str] = column(nullable=False)
     created: Column[datetime] = column(default=lambda: datetime.now(UTC))
 
-    staff: Column["Staff"] = relation("Staff", back_populates="tokens")
+    member: Column["Member"] = relation("Member", back_populates="tokens")
 
-    def __init__(self, staff):
-        if isinstance(staff, int):
-            self.staff_id = staff
+    def __init__(self, member):
+        if isinstance(member, int):
+            self.member_id = member
         else:
-            self.staff_id = staff.id
+            self.member_id = member.id
         self.token = secrets.token_hex(32)
 
     @property

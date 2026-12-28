@@ -4,12 +4,13 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from . import Column, Id, Table, column, relation
+from .history import Historized
 
 if TYPE_CHECKING:
     from . import Visit
 
 
-class Opening(Table, Id):
+class Opening(Table, Id, Historized):
     class Scope(StrEnum):
         PUBLIC = enum.auto()
         PRIVATE = enum.auto()
@@ -17,9 +18,17 @@ class Opening(Table, Id):
         def __str__(self):
             return self.name.upper()
 
+        @property
+        def label(self) -> str:
+            return {
+                Opening.Scope.PUBLIC: "Publique",
+                Opening.Scope.PRIVATE: "Privée",
+            }[self]
+
     start: Column[datetime.datetime]
     end: Column[datetime.datetime]
     scope: Column[Scope] = column(default=Scope.PUBLIC)
+    note: Column[str | None]
 
     def __str__(self):
         hour_start = self.start.strftime("%H:%M")

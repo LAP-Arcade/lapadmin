@@ -1,0 +1,132 @@
+{% extends "base.html.j2" %}
+{% set page_title = "Membres" %}
+
+{% block styles %}
+<style>
+    #members-search-empty {
+        display: none;
+    }
+
+    /* Below the navbar, whose height comes from Materialize's breakpoints */
+    #members-filters {
+        position: sticky;
+        top: 64px;
+        z-index: 1;
+        background: var(--lap-lavender);
+        padding-bottom: 0.5em;
+    }
+
+    @media only screen and (max-width: 600px) {
+        #members-filters {
+            top: 56px;
+        }
+    }
+</style>
+{% endblock styles %}
+
+{% block content %}
+
+<div class="container">
+    <h1>Membres</h1>
+
+    <p>
+        Total : {{ members|length }}
+    </p>
+
+    <div class="row">
+        <div class="col s12">
+            <a href="{{ url_for('.member_new') }}">
+                <i class="material-icons icon">add</i>
+                Nouveau membre
+            </a>
+            {% include "_sensitive_info_toggle.html.j2" %}
+        </div>
+    </div>
+
+    <div class="row" id="members-filters">
+        <div class="input-field col s12">
+            <i class="material-icons prefix">search</i>
+            <input type="search" id="members-search" autocomplete="off">
+            <label for="members-search">Rechercher un membre</label>
+        </div>
+        <div class="col s12">
+            <label>
+                <input type="checkbox" id="members-staff-only">
+                <span>Staff uniquement</span>
+            </label>
+        </div>
+    </div>
+
+    <p id="members-search-empty"><em>Aucun membre trouvé.</em></p>
+
+    <ul class="collection" id="members">
+        {% for member in members %}
+        <li
+            class="collection-item"
+            data-search="{{ member.short_name }} {{ member.full_name or '' }}"
+            {% if member.is_staff %}data-staff{% endif %}
+        >
+            <a href="{{ url_for('.member_edit', id=member.id) }}">
+            {% include "_member_item.html.j2" %}
+            </a>
+            {% if member.is_incomplete %}
+            <span class="badge orange" data-badge-caption="incomplet"></span>
+            {% endif %}
+            {% if not member.member_since %}
+            <span class="badge red" data-badge-caption="non adhérent"></span>
+            {% endif %}
+            {% if member.is_staff %}
+            <span class="badge" data-badge-caption="staff"></span>
+            {% endif %}
+            {% if member.is_staff and not member.discord_id %}
+            <span class="badge orange" data-badge-caption="ID Discord manquant"></span>
+            {% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function normalizeSearch(text) {
+    return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+}
+
+const membersSearch = document.getElementById('members-search');
+const membersStaffOnly = document.getElementById('members-staff-only');
+const membersSearchEmpty = document.getElementById('members-search-empty');
+const memberItems = [...document.querySelectorAll('#members > li')].map(el => ({
+    el,
+    text: normalizeSearch(el.dataset.search),
+    isStaff: 'staff' in el.dataset,
+}));
+
+function filterMembers() {
+    const terms = normalizeSearch(membersSearch.value).split(/\s+/).filter(Boolean);
+    const staffOnly = membersStaffOnly.checked;
+    let visibleCount = 0;
+    for (const item of memberItems) {
+        const visible = (!staffOnly || item.isStaff) && terms.every(term => item.text.includes(term));
+        item.el.style.display = visible ? '' : 'none';
+        if (visible) visibleCount++;
+    }
+    membersSearchEmpty.style.display = visibleCount ? 'none' : 'block';
+}
+
+const pageUrl = new URL(window.location.href);
+membersStaffOnly.checked = pageUrl.searchParams.has('staff');
+membersStaffOnly.addEventListener('change', () => {
+    if (membersStaffOnly.checked) {
+        pageUrl.searchParams.set('staff', '');
+    } else {
+        pageUrl.searchParams.delete('staff');
+    }
+    history.replaceState(null, '', pageUrl);
+    filterMembers();
+});
+membersSearch.addEventListener('input', filterMembers);
+filterMembers();
+</script>
+{% endblock scripts %}

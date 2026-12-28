@@ -1,8 +1,0 @@
-{% if visitor.is_deleted %}
-<span class="title"><em>Visiteur supprimé</em></span>
-{% else %}
-<span class="title">{{ visitor.short_name }}</span>
-{% if visitor.full_name and visitor.full_name != visitor.short_name %}
-<small class="sensitive-info">({{ visitor.full_name }})</small>
-{% endif %}
-{% endif %}

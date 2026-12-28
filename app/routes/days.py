@@ -7,8 +7,8 @@ from wtforms import SelectField, StringField
 from wtforms.validators import DataRequired
 
 from app import app, private
-from app.db import Availability, HistoryLog, Opening, Visit, visitor
-from app.db.relationships.visit import (
+from app.db import Availability, HistoryLog, Opening, Visit, member
+from app.db.visit import (
     BILLING_MAX_MINUTES,
     BILLING_MINIMUM_MINUTES,
     BILLING_SEGMENT_MINUTES,
@@ -17,11 +17,7 @@ from app.db.relationships.visit import (
 
 
 def get_translated_scopes() -> dict[str, str]:
-    TR = {
-        Opening.Scope.PUBLIC: "Publique",
-        Opening.Scope.PRIVATE: "Privée",
-    }
-    return {scope.name: TR[scope] for scope in Opening.Scope}
+    return {scope.name: scope.label for scope in Opening.Scope}
 
 
 class CreateOpeningForm(FlaskForm):
@@ -72,8 +68,11 @@ def calendar_day(month, day):
                 | ((Opening.end >= date) & (Opening.end <= f"{date} 23:59:59")),
             )
             .options(
+                sqlalchemy.orm.selectinload(Opening.history).selectinload(
+                    HistoryLog.author
+                ),
                 sqlalchemy.orm.selectinload(Opening.visits).selectinload(
-                    Visit.visitor
+                    Visit.member
                 ),
                 sqlalchemy.orm.selectinload(Opening.visits).selectinload(
                     Visit.invited_by
@@ -90,20 +89,28 @@ def calendar_day(month, day):
         availabilities = (
             s.query(Availability)
             .filter(Availability.date == datetime.fromisoformat(date).date())
-            .options(sqlalchemy.orm.selectinload(Availability.staff))
+            .options(sqlalchemy.orm.selectinload(Availability.member))
             .all()
         )
 
     available_staff = {
         "Ouverture": sorted(
-            a.staff.name
-            for a in availabilities
-            if a.type in (Availability.Type.OPENING, Availability.Type.ALL_DAY)
+            (
+                a.member
+                for a in availabilities
+                if a.type
+                in (Availability.Type.OPENING, Availability.Type.ALL_DAY)
+            ),
+            key=lambda member: str(member).lower(),
         ),
         "Fermeture": sorted(
-            a.staff.name
-            for a in availabilities
-            if a.type in (Availability.Type.CLOSING, Availability.Type.ALL_DAY)
+            (
+                a.member
+                for a in availabilities
+                if a.type
+                in (Availability.Type.CLOSING, Availability.Type.ALL_DAY)
+            ),
+            key=lambda member: str(member).lower(),
         ),
     }
 
@@ -129,7 +136,8 @@ def calendar_day(month, day):
         openings=openings,
         available_staff=available_staff,
         date=date,
-        visitors=visitor.get_input_list(),
+        members=member.get_input_list(),
+        staff=member.get_input_list(staff_only=True),
         billing_segment_minutes=BILLING_SEGMENT_MINUTES,
         billing_minimum_minutes=BILLING_MINIMUM_MINUTES,
         billing_max_minutes=BILLING_MAX_MINUTES,

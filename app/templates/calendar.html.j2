@@ -4,8 +4,8 @@
 {% block styles %}
 <style>
     #calendar {
-        width: calc(700px + 2rem);
-        min-width: calc(700px + 2rem);
+        width: calc(800px + 2rem);
+        min-width: calc(800px + 2rem);
     }
 
     #calendar-quick-switch {
@@ -23,6 +23,14 @@
 
     #calendar [type="checkbox"] + span {
         padding-left: 24px;
+    }
+
+    #calendar-title a {
+        color: inherit;
+    }
+
+    #calendar-title a:hover {
+        text-decoration: underline;
     }
 
     #calendar-header {
@@ -50,21 +58,39 @@
 
 
     #calendar .cell:hover {
-        background: gold;
+        background: var(--lap-magenta-tint);
     }
 
     #calendar .weekend .cell-date { color: red }
     #calendar .past { background: rgb(230, 230, 230) }
     #calendar .opening { background: lightgreen }
-    #calendar .opening.private-only { background: #2e7d32; color: white }
-    #calendar .opening.private-only .cell-date-full { color: white }
+
+    #calendar .cell-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 2px 4px;
+    }
+
+    #calendar .cell-header span.badge {
+        min-width: 0;
+        margin-left: 0;
+        padding: 0 4px;
+        height: auto;
+        font-size: 0.7rem;
+        line-height: 1.4;
+    }
+
+    #calendar .cell-header span.badge.private {
+        background-color: var(--lap-ink);
+    }
 
     #calendar .today:after {
         content: '';
         position: absolute;
         top: -20px;
         right: -20px;
-        background: red;
+        background: var(--lap-magenta-gradient);
         width: 40px;
         height: 40px;
         transform: rotate(45deg);
@@ -75,7 +101,38 @@
     }
 
     #calendar .calendar-row > * {
-        width: calc(100% / 7);
+        width: calc(100% / 8);
+    }
+
+    #calendar .week-actions {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 4px;
+        padding-left: 0.5em;
+    }
+
+    #calendar .week-actions .btn-flat {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        height: 26px;
+        line-height: 26px;
+        padding: 0 4px;
+        font-size: 0.75rem;
+        text-transform: none;
+    }
+
+    #calendar .week-actions .material-icons {
+        font-size: 1rem;
+    }
+
+    .week-paste-menu li[aria-disabled="true"] {
+        pointer-events: none;
+    }
+
+    .week-paste-menu li[aria-disabled="true"] > a {
+        color: #9e9e9e;
     }
 
     #calendar .cell {
@@ -100,7 +157,7 @@
         background: white;
     }
 
-    @media screen and (max-width: 700px) {
+    @media screen and (max-width: 850px) {
         #calendar {
             width: auto;
             min-width: 0;
@@ -123,10 +180,6 @@
             width: 100%;
         }
 
-        #calendar .other-month {
-            display: none;
-        }
-
         #calendar .cell {
             height: auto;
             min-height: 3rem;
@@ -142,6 +195,21 @@
 
         #calendar .cell-date-full {
             display: inline;
+        }
+
+        #calendar-days .calendar-row:not(:has(.cell:not(.other-month))) {
+            display: none;
+        }
+
+        #calendar-days .calendar-row + .calendar-row {
+            border-top: 2px dashed #9e9e9e;
+            padding-top: 1em;
+        }
+
+        #calendar .week-actions {
+            flex-direction: row;
+            justify-content: flex-end;
+            padding: 0 0 1em;
         }
     }
 </style>
@@ -167,8 +235,33 @@
             </a>
         </div>
         <h2 id="calendar-title">
-            {{ date.format('MMMM YYYY', locale='fr') | capitalize }}
+            <a class="dropdown-trigger" href="#" data-target="calendar-month-picker">
+                {{- date.format('MMMM', locale='fr') | capitalize -}}
+            </a>
+            <a class="dropdown-trigger" href="#" data-target="calendar-year-picker">
+                {{- date.format('YYYY') -}}
+            </a>
         </h2>
+        <ul id="calendar-month-picker" class="dropdown-content">
+            {% for m in range(1, 13) %}
+            {% set option = date.replace(month=m) %}
+            <li {% if m == date.month %}class="active"{% endif %}>
+                <a href="{{ url_for('.calendar_month', month=option.format('YYYY-MM')) }}">
+                    {{ option.format('MMMM', locale='fr') | capitalize }}
+                </a>
+            </li>
+            {% endfor %}
+        </ul>
+        <ul id="calendar-year-picker" class="dropdown-content">
+            {% for year in range(2024, date.year + 6) %}
+            {% set option = date.replace(year=year) %}
+            <li {% if year == date.year %}class="active"{% endif %}>
+                <a href="{{ url_for('.calendar_month', month=option.format('YYYY-MM')) }}">
+                    {{ option.format('YYYY') }}
+                </a>
+            </li>
+            {% endfor %}
+        </ul>
     </header>
     <main id="calendar-main">
         <div id="calendar-weekdays" class="calendar-row">
@@ -179,11 +272,13 @@
             <div class="calendar-weekday">Ven</div>
             <div class="calendar-weekday">Sam</div>
             <div class="calendar-weekday">Dim</div>
+            <div></div>
         </div>
         <div id="calendar-days">
             {% for i in range(0, 6) %}
             <div class="calendar-row">
                 {% for day in days[0 + i * 7:7 + i * 7] %}
+                {% set is_other_month = day.date.format('YYYY-MM') != month %}
                 <div
                     data-date="{{ day.date.format('YYYY-MM-DD') }}"
                     class="
@@ -192,16 +287,25 @@
                         {% if day.is_today %}today{% endif %}
                         {% if day.is_weekend %}weekend{% endif %}
                         {% if day.openings %}opening{% endif %}
-                        {% if day.is_private_only %}private-only{% endif %}
-                        {% if day.date.format('YYYY-MM') != month %}other-month{% endif %}
+                        {% if is_other_month %}other-month{% endif %}
                     "
                     {# href="{{ url_for('.calendar_day', month=day.date.format('YYYY-MM'), day=day.date.format('DD')) }}" #}
                 >
-                    <span class="cell-date">
-                        {{ day }}
-                    </span>
-                    <span class="cell-date-full">
-                        {{ day.date.format('ddd D', locale='fr') | capitalize }}
+                    <span class="cell-header">
+                        <span class="cell-date">
+                            {{ day }}
+                        </span>
+                        <span class="cell-date-full">
+                            {{ day.date.format('ddd D', locale='fr') | capitalize }}
+                            {% if is_other_month %}
+                            {{ day.date.format('MMMM', locale='fr') | capitalize }}
+                            {% endif %}
+                        </span>
+                        {% for scope, count in day.opening_counts_by_scope.items() %}
+                        <span class="badge {{ scope.value }}">
+                            {{ scope.label }}{% if count > 1 %} ({{ count }}){% endif %}
+                        </span>
+                        {% endfor %}
                     </span>
                     {% include "_availability_summary.html.j2" %}
                     <span class="actions">
@@ -230,6 +334,29 @@
                     </span>
                 </div>
                 {% endfor %}
+                <div class="week-actions">
+                    <button type="button" class="btn-flat week-copy">
+                        <i class="material-icons" aria-hidden="true">content_copy</i>Copier
+                    </button>
+                    <button
+                        type="button"
+                        class="btn-flat dropdown-trigger"
+                        data-target="week-paste-menu-{{ i }}"
+                    >
+                        <i class="material-icons" aria-hidden="true">content_paste</i>Coller
+                    </button>
+                    <ul id="week-paste-menu-{{ i }}" class="dropdown-content week-paste-menu">
+                        <li data-source="clipboard"><a href="#">Semaine copiée</a></li>
+                        <li data-source="preferred"><a href="#">Semaine type</a></li>
+                    </ul>
+                    <button
+                        type="button"
+                        class="btn-flat week-save-preferred tooltipped"
+                        data-tooltip="Enregistrer comme ma semaine type"
+                    >
+                        <i class="material-icons" aria-hidden="true">bookmark</i>Définir type
+                    </button>
+                </div>
             </div>
             {% endfor %}
         </div>
@@ -239,43 +366,132 @@
 
 {% block scripts %}
 <script>
+M.Dropdown.init(document.querySelectorAll('#calendar-title .dropdown-trigger'), {
+    container: document.body,
+    constrainWidth: false,
+    coverTrigger: false,
+});
 document.querySelectorAll('#calendar .cell').forEach((cell) => {
     cell.addEventListener('click', (event) => {
         const date = cell.dataset.date;
-        const month = "{{ month }}";
+        const month = {{ month | tojson }};
         const url = "{{ url_for('.calendar_day', month=month, day='') }}" + date.split('-')[2];
 
         window.location.href = url;
     });
 });
+function saveAvailability(cell, value) {
+    const url = "{{ url_for('.set_availability', date='') }}" + cell.dataset.date;
+
+    return fetch(url, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            type: value,
+        }),
+    }).then((response) => {
+        if (!response.ok) {
+            throw new Error('Network response was not ok');
+        }
+        return response.text();
+    }).then((html) => {
+        cell.querySelector('.staffings').outerHTML = html;
+    }).catch((error) => {
+        console.error('Error:', error);
+    });
+}
+
 document.querySelectorAll('#calendar .availability').forEach((select) => {
     select.addEventListener('click', (event) => {
         event.stopPropagation();
     });
     select.addEventListener('change', (event) => {
-        const value = event.target.value;
-        const cell = event.target.closest('.cell');
-        const url = "{{ url_for('.set_availability', date='') }}" + cell.dataset.date;
+        saveAvailability(event.target.closest('.cell'), event.target.value);
+    });
+});
 
-        fetch(url, {
-            method: 'POST',
+const COPIED_WEEK_KEY = 'calendar-copied-week';
+let preferredWeek = {{ preferred_week | tojson }};
+
+function getCopiedWeek() {
+    return JSON.parse(localStorage.getItem(COPIED_WEEK_KEY));
+}
+
+function getWeekSelects(row) {
+    return [...row.querySelectorAll('.cell .availability')];
+}
+
+function readWeek(row) {
+    return getWeekSelects(row).map((select) => select.value);
+}
+
+function pasteWeek(row, week) {
+    getWeekSelects(row).forEach((select, weekday) => {
+        const cell = select.closest('.cell');
+        if (cell.classList.contains('past') || select.value === week[weekday]) {
+            return;
+        }
+        select.value = week[weekday];
+        saveAvailability(cell, week[weekday]);
+    });
+}
+
+function refreshPasteMenus() {
+    const sources = {
+        clipboard: getCopiedWeek(),
+        preferred: preferredWeek.some(Boolean) ? preferredWeek : null,
+    };
+    document.querySelectorAll('.week-paste-menu li').forEach((item) => {
+        item.setAttribute('aria-disabled', !sources[item.dataset.source]);
+    });
+}
+
+document.querySelectorAll('#calendar-days .calendar-row').forEach((row) => {
+    row.querySelector('.week-copy').addEventListener('click', () => {
+        localStorage.setItem(COPIED_WEEK_KEY, JSON.stringify(readWeek(row)));
+        refreshPasteMenus();
+        M.toast({html: 'Semaine copiée'});
+    });
+
+    row.querySelector('.week-save-preferred').addEventListener('click', () => {
+        const week = readWeek(row);
+        fetch("{{ url_for('.set_preferred_week') }}", {
+            method: 'PUT',
             headers: {
                 'Content-Type': 'application/json',
             },
             body: JSON.stringify({
-                type: value,
+                types: week,
             }),
         }).then((response) => {
             if (!response.ok) {
                 throw new Error('Network response was not ok');
             }
-            return response.text();
-        }).then((html) => {
-            cell.querySelector('.staffings').outerHTML = html;
+            preferredWeek = week;
+            refreshPasteMenus();
+            M.toast({html: 'Semaine type enregistrée'});
         }).catch((error) => {
             console.error('Error:', error);
         });
     });
+
+    const pasteTrigger = row.querySelector('.week-actions .dropdown-trigger');
+    const pasteMenu = document.getElementById(pasteTrigger.dataset.target);
+    pasteMenu.querySelectorAll('li').forEach((item) => {
+        item.addEventListener('click', (event) => {
+            event.preventDefault();
+            const week = item.dataset.source === 'preferred' ? preferredWeek : getCopiedWeek();
+            pasteWeek(row, week);
+        });
+    });
+    M.Dropdown.init(pasteTrigger, {
+        container: document.body,
+        constrainWidth: false,
+        coverTrigger: false,
+    });
 });
+refreshPasteMenus();
 </script>
 {% endblock scripts %}

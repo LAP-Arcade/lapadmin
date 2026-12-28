@@ -1,0 +1,8 @@
+{% if member.is_deleted %}
+<span class="title"><em>Membre supprimé</em></span>
+{% else %}
+<span class="title">{{ member.short_name }}</span>
+{% if member.full_name and member.full_name != member.short_name %}
+<small class="sensitive-info">({{ member.full_name }})</small>
+{% endif %}
+{% endif %}

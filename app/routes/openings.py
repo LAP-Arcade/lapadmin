@@ -6,7 +6,7 @@ from flask import Response
 from pydantic import BaseModel, Field
 
 from app import app, private, routes, history, db
-from app.db import HistoryLog, Opening, Visit, Visitor
+from app.db import HistoryLog, Opening, Visit, Member
 
 
 @private.route("/openings/<id>/delete/")
@@ -25,29 +25,47 @@ def opening_delete(id):
     return routes.create_delete_response(Opening, back, id=id)
 
 
-class OpeningVisitorModel(BaseModel):
-    visitor_id: int = Field(alias="id")
+class OpeningMemberModel(BaseModel):
+    member_id: int = Field(alias="id")
     nick: str | None
     full_name: str
 
 
-@private.post("/api/openings/<id>/visitors/")
-def add_opening_visitor(id):
+@private.post("/api/openings/<id>/members/")
+def add_opening_member(id):
     with app.session() as s:
         opening = s.query(Opening).get(id)
-        visitor_id = flask.request.json["visitor_id"]
-        visitor = s.query(Visitor).get(visitor_id)
-        s.greate(Visit, filter={"opening": opening, "visitor": visitor})
+        member_id = flask.request.json["member_id"]
+        member = s.query(Member).get(member_id)
+        s.greate(
+            Visit,
+            filter={"opening": opening, "member": member, "is_staffing": False},
+        )
         s.commit()
 
 
-@private.post("/api/openings/<opening_id>/visitors/<visitor_id>/invitees")
-def add_invitee(opening_id, visitor_id):
+@private.post("/api/openings/<opening_id>/members/<member_id>/invitees")
+def add_invitee(opening_id, member_id):
     with app.session() as s:
-        visit = Visit(opening_id=opening_id, invited_by_id=visitor_id)
+        visit = Visit(opening_id=opening_id, invited_by_id=member_id)
         s.add(visit)
         s.commit()
     return "", 204
+
+
+@private.post("/api/openings/<id>/staff/")
+def add_opening_staff(id):
+    with app.session() as s:
+        s.greate(
+            Visit,
+            filter={
+                "opening_id": int(id),
+                "member_id": int(flask.request.json["member_id"]),
+                "is_staffing": True,
+            },
+        )
+        s.commit()
+    return Response(status=204)
 
 
 @private.delete("/api/visits/<id>")
@@ -83,12 +101,29 @@ def visit_history(id):
         )
         if not visit:
             return Response(status=404)
-    return app.render("_visit_history", logs=visit.history)
+    return app.render("_history", logs=visit.history)
+
+
+@private.get("/api/openings/<int:id>/history/html")
+def opening_history(id):
+    with app.session() as s:
+        opening = (
+            s.query(Opening)
+            .options(
+                sqlalchemy.orm.selectinload(Opening.history).selectinload(
+                    HistoryLog.author
+                )
+            )
+            .get(id)
+        )
+        if not opening:
+            return Response(status=404)
+    return app.render("_history", logs=opening.history)
 
 
 @private.patch("/api/visits/<id>")
 def update_visit(id):
-    with app.session() as s:
+    with app.session(immediate=True) as s:
         visit = s.query(Visit).get(id)
         before = db.snapshot(visit)
         if "paid" in flask.request.json:
@@ -121,10 +156,30 @@ def update_visit(id):
                 value = value + datetime.timedelta(days=1)
             setattr(visit, key, value)
         after = db.snapshot(visit)
+        history.log(s, visit, before=before, after=after)
         s.commit()
-        if after:
-            history.log(
-                visit,
-                before=before,
-                after=after,
+
+
+@private.patch("/api/openings/<id>")
+def update_opening(id):
+    with app.session(immediate=True) as s:
+        opening = s.query(Opening).get(id)
+        if not opening:
+            return Response(status=404)
+        before = db.snapshot(opening)
+        for key in ("start", "end"):
+            if key in flask.request.json:
+                value = datetime.datetime.fromisoformat(flask.request.json[key])
+                setattr(opening, key, value)
+        if "scope" in flask.request.json:
+            opening.scope = Opening.Scope(flask.request.json["scope"])
+        if "note" in flask.request.json:
+            opening.note = flask.request.json["note"].strip() or None
+        if opening.end <= opening.start:
+            return Response(
+                "La fin doit être après le début de l'ouverture.", status=400
             )
+        after = db.snapshot(opening)
+        history.log(s, opening, before=before, after=after)
+        s.commit()
+    return Response(status=204)

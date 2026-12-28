@@ -1,15 +1,14 @@
 from flask import request
 
 from app import app, private
-from app.db import AuthToken, Staff
+from app.db import AuthToken, Member
 
 
 @private.before_request
 def check_login():
     if not app.config.get("DISCORD_CLIENT_ID"):
         with app.session() as s:
-            staff = s.query(Staff).first()
-            request.user = staff
+            request.user = s.query(Member).filter(Member.is_staff).first()
         return
     cookie = request.cookies.get("auth")
     redirect = app.redirect("login")
@@ -20,5 +19,7 @@ def check_login():
         token = AuthToken.validate(session, cookie)
         if not token:
             return redirect
-        user = token.staff
+        user = token.member
+    if not user.is_staff:
+        return redirect
     request.user = user

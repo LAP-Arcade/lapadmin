@@ -9,16 +9,15 @@ import sqlalchemy.orm
 from . import Column, ForeignKey, Id, Table, column, mixin, relation, to_json
 
 if TYPE_CHECKING:
-    from .staff import Staff
+    from .member import Member
 
 
 class HistoryLog(Table, Id):
     class EntityType(StrEnum):
-        VISITOR = auto()
+        MEMBER = auto()
         OPENING = auto()
         VISIT = auto()
         BILL_ATTACHMENT = auto()
-        STAFF = auto()
         AVAILABILITY = auto()
 
     class Action(StrEnum):
@@ -28,8 +27,8 @@ class HistoryLog(Table, Id):
 
     reference_id: Column[int | None]
     reference_extra: Column[dict | None]
-    author_id = column(ForeignKey("staff.id"), nullable=True)
-    author: Column[Staff | None] = relation("Staff")
+    author_id = column(ForeignKey("members.id"), nullable=True)
+    author: Column[Member | None] = relation("Member")
     datetime: Column[datetime] = column(default=lambda: datetime.now(UTC))
     type: Column[EntityType]
     before: Column[dict | None]
