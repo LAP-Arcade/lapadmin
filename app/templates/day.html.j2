@@ -431,7 +431,7 @@
             <h2 class="opening-section-title">Visites ({{ visits | length }})</h2>
             <div class="add-member">
                 <div class="input-field">
-                    <label>Ajouter un membre</label>
+                    <label>Ajouter un visiteur</label>
                     <input type="text" class="autocomplete members-input" name="add-member-text">
                 </div>
                 <div class="input-field">
@@ -889,7 +889,7 @@ document.addEventListener('DOMContentLoaded', () => {
         updated.open = current.open;
         current.replaceWith(updated);
     }
-    
+
     document.querySelectorAll('.opening-note').forEach((input) => {
         const openingId = input.closest('[data-opening]').dataset.opening;
         let saved = input.value;
