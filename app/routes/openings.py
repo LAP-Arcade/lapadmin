@@ -1,11 +1,72 @@
 import datetime
 
 import flask
+import sqlalchemy.orm
 from flask import Response
 from pydantic import BaseModel, Field
 
-from app import app, private, routes, history, db
-from app.db import Opening, Visit, Member
+from app import app, pager, private, routes, history, db
+from app.db import HistoryLog, Member, Opening, Visit
+
+
+@private.get("/openings/")
+def openings():
+    args = flask.request.args
+    with app.session() as s:
+        query = (
+            s.query(Opening)
+            .options(
+                sqlalchemy.orm.selectinload(Opening.visits).selectinload(
+                    Visit.member
+                ),
+                sqlalchemy.orm.selectinload(Opening.visits).selectinload(
+                    Visit.opening
+                ),
+                sqlalchemy.orm.selectinload(Opening.history).selectinload(
+                    HistoryLog.author
+                ),
+            )
+            .order_by(Opening.start.desc(), Opening.id.desc())
+        )
+        scopes = [
+            Opening.Scope(sc)
+            for sc in args.getlist("scope")
+            if sc in Opening.Scope
+        ]
+        if scopes:
+            query = query.filter(Opening.scope.in_(scopes))
+        if after := args.get("after", type=datetime.date.fromisoformat):
+            query = query.filter(Opening.start >= start_of(after))
+        if before := args.get("before", type=datetime.date.fromisoformat):
+            day_after = before + datetime.timedelta(days=1)
+            query = query.filter(Opening.start < start_of(day_after))
+        openings_page = pager.paginate(query)
+
+    return app.render(
+        "openings",
+        openings_page=openings_page,
+        today=datetime.date.today(),
+        Opening=Opening,
+    )
+
+
+def start_of(day: datetime.date) -> datetime.datetime:
+    return datetime.datetime.combine(day, datetime.time())
+
+
+@private.get("/openings/new/")
+def opening_new():
+    day = flask.request.args.get(
+        "date", datetime.date.today(), type=datetime.date.fromisoformat
+    )
+    return flask.redirect(
+        flask.url_for(
+            ".calendar_day",
+            month=day.strftime("%Y-%m"),
+            day=day.strftime("%d"),
+            _anchor="new-opening",
+        )
+    )
 
 
 @private.route("/openings/<id>/delete/")
@@ -100,6 +161,15 @@ def visit_history(id):
     with app.session() as s:
         logs = history.get(s, Visit, id=id)
     return app.render("_history", logs=logs)
+
+
+@private.get("/api/openings/<int:id>/stats/html")
+def opening_stats(id):
+    with app.session() as s:
+        opening = s.get(Opening, id)
+        if not opening:
+            return Response(status=404)
+        return app.render("_opening_stats", opening=opening)
 
 
 @private.get("/api/openings/<int:id>/history/html")

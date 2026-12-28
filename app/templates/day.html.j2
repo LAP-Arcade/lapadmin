@@ -3,6 +3,11 @@
 
 {% block styles %}
 <style>
+/* Clears the fixed navbar when reached through the #new-opening anchor */
+#new-opening {
+    scroll-margin-top: 80px;
+}
+
 .actions a:hover {
     text-decoration: none;
 }
@@ -398,6 +403,7 @@
             </div>
             {% endfor %}
         </div>
+        {% include "_opening_stats.html.j2" %}
         <div class="opening-history">
             {% with logs = opening.history %}
             {% include "_history.html.j2" %}
@@ -453,7 +459,7 @@
 </div>
 {% endfor %}
 
-<div class="container widget">
+<div class="container widget" id="new-opening">
     <div class="title">{% if openings %}Créer une autre ouverture pour ce jour{% else %}Créer une ouverture{% endif %}</div>
     {% include "_form_errors.html.j2" %}
     <form action="." method="post">
@@ -561,6 +567,14 @@ function parseInputId(value) {
 // Committing an input fires both change and blur, and the two PATCHes would
 // run concurrently: both read the old value server side, so neither is seen
 // as a no-op and the history gets the same edit twice.
+async function refreshOpeningStats(openingContainer) {
+    const result = await fetch(`/api/openings/${openingContainer.dataset.opening}/stats/html`);
+    if (!result.ok) return;
+    const template = document.createElement('template');
+    template.innerHTML = (await result.text()).trim();
+    openingContainer.querySelector('.opening-stats').replaceWith(template.content.firstElementChild);
+}
+
 function skipUnchangedSaves(initialValue, save) {
     let saved = initialValue;
     let inFlight;
@@ -746,6 +760,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         if (result.ok) {
                             billedAmountInput.classList.toggle('overridden', override !== null);
                             if (override === null) billedAmountInput.value = billedAmountInput.dataset.computed;
+                            refreshOpeningStats(openingContainer);
                             logsContainer.textContent = 'Enregistré';
                             setTimeout(() => { logsContainer.innerHTML = ''; }, 2000);
                             refreshHistory();
@@ -839,6 +854,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             visitContainer.classList.toggle('has-entry', !!timeInput.value);
                         }
                         updateBillingInfo(visitContainer);
+                        refreshOpeningStats(openingContainer);
                         refreshHistory();
                     }
                     setTimeout(() => {
@@ -926,6 +942,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             openingContainer.dataset[key] = value;
             openingContainer.querySelectorAll('.visit').forEach(updateBillingInfo);
+            refreshOpeningStats(openingContainer);
             refreshOpeningHistory(openingId);
             M.toast({ html: 'Enregistré' });
             return true;

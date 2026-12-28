@@ -1,0 +1,204 @@
+{% extends "base.html.j2" %}
+{% set page_title = "Ouvertures" %}
+{% from "_pager.html.j2" import pager %}
+{% from "_avatar.html.j2" import avatar %}
+
+{% block styles %}
+<style>
+    #openings-filters,
+    #opening-new {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 1.5em;
+        align-items: center;
+    }
+
+    #openings-filters .input-field,
+    #opening-new .input-field {
+        min-width: 12em;
+    }
+
+    .openings-table td {
+        vertical-align: top;
+    }
+
+    .opening-toggles {
+        display: flex;
+        gap: 1em;
+        margin-top: 0.2em;
+    }
+
+    .opening-toggles summary {
+        font-size: 0.8em;
+        color: gray;
+        cursor: pointer;
+    }
+
+    /* The stats and history are each in their own full-width row, shown by
+       the matching <details> in the date cell of the opening's row */
+    .opening-row:not(:has(.stats[open])) + .opening-stats-row,
+    .opening-row:not(:has(.history[open])) + .opening-stats-row + .opening-history-row {
+        display: none;
+    }
+
+    .opening-stats-row > td,
+    .opening-history-row > td {
+        background: rgba(0, 0, 0, 0.03);
+    }
+
+    .openings-table .staff-member {
+        display: inline-block;
+        white-space: nowrap;
+        margin-right: 0.6em;
+    }
+
+    .openings-table .unpaid-badge {
+        margin-left: 0.6em;
+    }
+</style>
+{% endblock styles %}
+
+{% block content %}
+<div class="container">
+    <h1>Ouvertures</h1>
+
+    <form class="widget" id="opening-new" method="get" action="{{ url_for('.opening_new') }}">
+        <div class="input-field">
+            <input type="date" id="opening-new-date" name="date" value="{{ today.isoformat() }}" required>
+            <label for="opening-new-date" class="active">Date</label>
+        </div>
+        <button class="btn waves-effect waves-light" type="submit">
+            <i class="material-icons left">add</i>Nouvelle ouverture
+        </button>
+    </form>
+
+    {% set scopes = request.args.getlist('scope') %}
+    <form class="widget" id="openings-filters" method="get">
+        <div class="input-field">
+            <select name="scope" multiple>
+                <option value="" disabled {% if not scopes %}selected{% endif %}>Tous</option>
+                {% for scope in Opening.Scope %}
+                <option value="{{ scope.value }}" {% if scope.value in scopes %}selected{% endif %}>{{ scope.label }}</option>
+                {% endfor %}
+            </select>
+            <label>Type</label>
+        </div>
+        <div class="input-field">
+            <input type="date" id="openings-after" name="after" value="{{ request.args.after or '' }}">
+            <label for="openings-after" class="active">Après le</label>
+        </div>
+        <div class="input-field">
+            <input type="date" id="openings-before" name="before" value="{{ request.args.before or '' }}">
+            <label for="openings-before" class="active">Avant le</label>
+        </div>
+        <a class="btn-flat waves-effect" href="{{ url_for('.openings') }}"><i class="material-icons left">undo</i>Réinitialiser</a>
+    </form>
+
+    <div class="widget">
+        <p>Total : {{ openings_page.total }}</p>
+        {% if openings_page.items %}
+        <div class="table-scroll">
+            <table class="history-table openings-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Horaires</th>
+                        <th>Type</th>
+                        <th>Visiteurs</th>
+                        <th>Pic</th>
+                        <th>Entrées</th>
+                        <th>Staff</th>
+                        <th>Note</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for opening in openings_page.items %}
+                    {% set staff = opening.visits | selectattr('is_staffing') | map(attribute='member') | sort(attribute='short_name') | list %}
+                    <tr class="opening-row">
+                        <td class="nowrap">
+                            <a href="{{ url_for('.calendar_day', month=opening.month, day=opening.day) }}">
+                                {{ opening.start | arrow('format', 'ddd D MMM YYYY') }}
+                            </a>
+                            <div class="opening-toggles">
+                                <details class="stats">
+                                    <summary>Stats</summary>
+                                </details>
+                                {% if opening.history %}
+                                <details class="history">
+                                    <summary>Historique ({{ opening.history | length }})</summary>
+                                </details>
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td class="nowrap">
+                            {% set end_offset = (opening.end.date() - opening.start.date()).days %}
+                            {{ opening.start.strftime('%H:%M') }} – {{ opening.end.strftime('%H:%M') }}{% if end_offset %}<sup>+{{ end_offset }}</sup>{% endif %}
+                        </td>
+                        <td><span class="badge scope-badge {{ opening.scope.value }}">{{ opening.scope.label }}</span></td>
+                        {% set visitors = opening.visits | rejectattr('is_staffing') | list %}
+                        {% set unpaid_count = visitors | rejectattr('paid') | selectattr('finished') | list | length %}
+                        <td class="nowrap">
+                            {{ visitors | length }}
+                            {% if unpaid_count %}<span class="history-badge red unpaid-badge">Impayés ({{ unpaid_count }})</span>{% endif %}
+                        </td>
+                        <td>{{ opening.peak_visitors }}</td>
+                        <td class="nowrap">{{ '%.2f' | format(opening.entry_total) }} €</td>
+                        <td>
+                            {% for member in staff %}
+                            <span class="staff-member">{{ avatar(member, decorative=true) }} {{ member }}</span>
+                            {% else %}
+                            –
+                            {% endfor %}
+                        </td>
+                        <td>{{ opening.note or '' }}</td>
+                    </tr>
+                    <tr class="opening-stats-row">
+                        <td colspan="8">
+                            {% include "_opening_stats.html.j2" %}
+                        </td>
+                    </tr>
+                    {% if opening.history %}
+                    <tr class="opening-history-row">
+                        <td colspan="8">
+                            {% with logs = opening.history %}
+                            {% include "_history_table.html.j2" %}
+                            {% endwith %}
+                        </td>
+                    </tr>
+                    {% endif %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="grey-text">Aucune ouverture trouvée.</p>
+        {% endif %}
+        {{ pager(openings_page) }}
+    </div>
+</div>
+
+{% endblock content %}
+
+{% block scripts %}
+<script>
+const openingsFilters = document.getElementById('openings-filters');
+const submittedFilters = new URLSearchParams(new FormData(openingsFilters)).toString();
+
+function submitIfChanged() {
+    if (new URLSearchParams(new FormData(openingsFilters)).toString() !== submittedFilters) {
+        openingsFilters.submit();
+    }
+}
+
+// Re-initialized from base.html.j2's defaults so that picking several options
+// only reloads once the dropdown closes
+document.addEventListener('DOMContentLoaded', () => {
+    M.FormSelect.init(openingsFilters.querySelectorAll('select'), {
+        dropdownOptions: { onCloseEnd: submitIfChanged },
+    });
+});
+openingsFilters.querySelectorAll('input[type="date"]').forEach((input) => {
+    input.addEventListener('change', submitIfChanged);
+});
+</script>
+{% endblock scripts %}

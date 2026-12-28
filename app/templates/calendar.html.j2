@@ -72,19 +72,6 @@
         gap: 2px 4px;
     }
 
-    #calendar .cell-header span.badge {
-        min-width: 0;
-        margin-left: 0;
-        padding: 0 4px;
-        height: auto;
-        font-size: 0.7rem;
-        line-height: 1.4;
-    }
-
-    #calendar .cell-header span.badge.private {
-        background-color: var(--lap-ink);
-    }
-
     #calendar .today:after {
         content: '';
         position: absolute;
@@ -302,7 +289,7 @@
                             {% endif %}
                         </span>
                         {% for scope, count in day.opening_counts_by_scope.items() %}
-                        <span class="badge {{ scope.value }}">
+                        <span class="badge scope-badge {{ scope.value }}">
                             {{ scope.label }}{% if count > 1 %} ({{ count }}){% endif %}
                         </span>
                         {% endfor %}

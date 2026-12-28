@@ -1,0 +1,21 @@
+{% set stays = opening.stay_durations %}
+<div class="opening-stats">
+    <div class="opening-stat opening-stat-main">
+        <div class="opening-stat-label">Total entrées</div>
+        <div class="opening-stat-value">{{ '%.2f' | format(opening.entry_total) }} €</div>
+    </div>
+    <div class="opening-stat">
+        <div class="opening-stat-label">Pic de visiteurs</div>
+        <div class="opening-stat-value">{{ opening.peak_visitors }}</div>
+    </div>
+    {% for label, stay in [
+        ('Séjour le plus court', stays | min if stays else none),
+        ('Séjour moyen', opening.average_stay),
+        ('Séjour le plus long', stays | max if stays else none),
+    ] %}
+    <div class="opening-stat">
+        <div class="opening-stat-label">{{ label }}</div>
+        <div class="opening-stat-value">{{ stay | format_duration if stay is not none else '–' }}</div>
+    </div>
+    {% endfor %}
+</div>

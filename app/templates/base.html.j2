@@ -93,6 +93,53 @@
             border-radius: 2px;
         }
 
+        .opening-stats {
+            display: flex;
+            flex-wrap: wrap;
+            row-gap: 0.5em;
+            margin: 0.5em 0;
+        }
+
+        .opening-stat {
+            padding: 0 1.5em;
+        }
+
+        .opening-stat:first-child {
+            padding-left: 0;
+        }
+
+        .opening-stat + .opening-stat {
+            border-left: 1px solid rgba(0, 0, 0, 0.12);
+        }
+
+        .opening-stat-label {
+            font-size: 0.8em;
+            color: gray;
+        }
+
+        .opening-stat-value {
+            font-size: 1.6em;
+            font-weight: 500;
+            line-height: 1.2;
+        }
+
+        .opening-stat-main .opening-stat-value {
+            font-size: 2.4em;
+        }
+
+        span.badge.scope-badge {
+            min-width: 0;
+            margin-left: 0;
+            padding: 0 4px;
+            height: auto;
+            font-size: 0.7rem;
+            line-height: 1.4;
+        }
+
+        span.badge.scope-badge.private {
+            background-color: var(--lap-ink);
+        }
+
         nav {
             position: relative;
             color: var(--lap-cream);
