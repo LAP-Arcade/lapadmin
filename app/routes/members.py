@@ -9,8 +9,9 @@ from flask_wtf import FlaskForm
 from wtforms import BooleanField, EmailField, StringField
 from wtforms.validators import DataRequired, ValidationError
 
-from app import app, db, history, pager, private, routes
+from app import app, db, history, pager, private, routes, visit_stats
 from app.db import HistoryLog, Member, Opening, Visit
+from app.visit_stats import VisitStats
 
 
 @private.get("/members/")
@@ -28,6 +29,14 @@ def members():
         ]
         members.sort(key=lambda x: x.short_name.lower())
         members_page = pager.paginate(members)
+        load_list_details(s, members_page.items)
+        stats = {}
+        for member in members_page.items:
+            kinds = visit_stats.available_kinds(member, member.visits)
+            stats[member.id] = (
+                VisitStats.compute(visit_stats.of_kinds(member.visits, kinds)),
+                kinds,
+            )
         deleted_members = (
             s.query(Member)
             .filter(Member.is_deleted)
@@ -42,10 +51,25 @@ def members():
         return app.render(
             "members",
             members_page=members_page,
+            stats=stats,
+            KINDS=visit_stats.KINDS,
+            WEEKDAY_OPTIONS=visit_stats.WEEKDAY_OPTIONS,
+            MONTH_OPTIONS=visit_stats.MONTH_OPTIONS,
             total=total,
             staff_only=staff_only,
             deleted_members=deleted_members,
         )
+
+
+def load_list_details(session, members: list[Member]):
+    session.query(Member).filter(
+        Member.id.in_([member.id for member in members])
+    ).options(
+        sqlalchemy.orm.selectinload(Member.history).selectinload(
+            HistoryLog.author
+        ),
+        sqlalchemy.orm.selectinload(Member.visits).selectinload(Visit.opening),
+    ).all()
 
 
 def normalize_search(text: str) -> str:
@@ -141,13 +165,25 @@ def member_edit(id):
                 v.opening_id
                 for v in s.query(Visit).filter(Visit.invited_by_id == id)
             )
+        has_staffing = "staffing" in visit_stats.available_kinds(member, visits)
+        kinds = requested_kinds() if has_staffing else {"visit"}
         return app.render(
             "member",
             form=form,
             member=member,
             self_edit_link_form=FlaskForm(),
-            visits=visits,
+            visits_page=pager.paginate(visits, anchor="visits"),
             invitee_counts=invitee_counts,
+            stats=VisitStats.compute(
+                visit_stats.of_kinds(visits_in_requested_range(visits), kinds),
+                requested_weekdays(),
+                requested_months(),
+            ),
+            has_staffing=has_staffing,
+            kinds=kinds,
+            KINDS=visit_stats.KINDS,
+            WEEKDAY_OPTIONS=visit_stats.WEEKDAY_OPTIONS,
+            MONTH_OPTIONS=visit_stats.MONTH_OPTIONS,
         )
 
     with app.session() as s:
@@ -166,6 +202,76 @@ def member_edit(id):
         flask.flash(f"Profil du membre {member} enregistré")
 
     return flask.redirect(".members")
+
+
+@private.get("/api/members/stats/html")
+def all_members_stats():
+    with app.session() as s:
+        visits = (
+            s.query(Visit)
+            .options(sqlalchemy.orm.selectinload(Visit.opening))
+            .all()
+        )
+        kinds = requested_kinds()
+        return app.render(
+            "_visit_stats",
+            stats=VisitStats.compute(
+                visit_stats.of_kinds(visits_in_requested_range(visits), kinds),
+                requested_weekdays(),
+                requested_months(),
+            ),
+            kinds=kinds,
+        )
+
+
+@private.get("/api/members/<int:id>/stats/html")
+def member_charts(id):
+    with app.session() as s:
+        member = s.get(Member, id)
+        if not member or member.is_deleted:
+            flask.abort(404)
+        visits = (
+            s.query(Visit)
+            .filter(Visit.member_id == id)
+            .options(sqlalchemy.orm.selectinload(Visit.opening))
+            .all()
+        )
+        kinds = visit_stats.available_kinds(member, visits)
+        stats = VisitStats.compute(visit_stats.of_kinds(visits, kinds))
+        return app.render("_visit_charts", stats=stats)
+
+
+def requested_kinds() -> set[str]:
+    kind = flask.request.args.get("kind")
+    return {kind} if kind in visit_stats.KINDS else set(visit_stats.KINDS)
+
+
+def visits_in_requested_range(visits: list[Visit]) -> list[Visit]:
+    args = flask.request.args
+    after = args.get("after", type=date.fromisoformat)
+    before = args.get("before", type=date.fromisoformat)
+    return [
+        visit
+        for visit in visits
+        if (not after or visit.opening.start.date() >= after)
+        and (not before or visit.opening.start.date() <= before)
+    ]
+
+
+def requested_weekdays() -> set[int]:
+    return requested_numbers("weekday", range(len(visit_stats.WEEKDAYS)))
+
+
+def requested_months() -> set[int]:
+    return requested_numbers("month", range(1, len(visit_stats.MONTHS) + 1))
+
+
+def requested_numbers(arg: str, allowed: range) -> set[int]:
+    return {
+        int(value)
+        for value in flask.request.args.getlist(arg)
+        if value.isdigit() and int(value) in allowed
+    }
 
 
 @private.post("/members/<int:id>/edit/")

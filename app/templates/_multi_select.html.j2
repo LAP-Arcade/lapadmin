@@ -1,0 +1,13 @@
+{# Selecting nothing means all of them, so "Tous" is only a placeholder #}
+{% macro multi_select(name, label, options) -%}
+{% set selected = request.args.getlist(name) %}
+<div class="input-field">
+    <select name="{{ name }}" multiple>
+        <option value="" disabled {% if not selected %}selected{% endif %}>Tous</option>
+        {% for value, option_label in options %}
+        <option value="{{ value }}" {% if value | string in selected %}selected{% endif %}>{{ option_label }}</option>
+        {% endfor %}
+    </select>
+    <label>{{ label }}</label>
+</div>
+{%- endmacro %}

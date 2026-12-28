@@ -1,0 +1,9 @@
+{% set selected_kind = request.args.kind if request.args.kind in KINDS else '' %}
+<div class="stats-kinds">
+    {% for value, label in [('', 'Tous')] + KINDS.items() | list %}
+    <label>
+        <input type="radio" name="kind" value="{{ value }}" {% if value == selected_kind %}checked{% endif %}>
+        <span>{{ label }}</span>
+    </label>
+    {% endfor %}
+</div>

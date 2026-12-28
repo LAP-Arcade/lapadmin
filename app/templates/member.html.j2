@@ -1,5 +1,7 @@
 {% extends "base.html.j2" %}
 {% set page_title = title if title else "Membre #" ~ member.id ~ " " ~ member.short_name %}
+{% from "_pager.html.j2" import pager %}
+{% from "_multi_select.html.j2" import multi_select with context %}
 
 {% block styles %}
 <style>
@@ -39,6 +41,10 @@
     }
     .visits-table tr:hover td {
         background: #f9f9f9;
+    }
+
+    .visits-table .staffing-badge {
+        margin-left: 0.6em;
     }
 </style>
 {% endblock styles %}
@@ -160,13 +166,36 @@
     </div>
 
     {% if member %}
-    <div class="widget">
+    <div class="widget" id="stats">
+        <h2>Statistiques</h2>
+
+        <form class="stats-filters" method="get" action="#stats">
+            {% if has_staffing %}
+            {% include "_kind_radios.html.j2" %}
+            {% endif %}
+            {{ multi_select('weekday', 'Jours', WEEKDAY_OPTIONS) }}
+            {{ multi_select('month', 'Mois', MONTH_OPTIONS) }}
+            <div class="input-field">
+                <input type="date" id="stats-after" name="after" value="{{ request.args.after or '' }}">
+                <label for="stats-after" class="active">Après le</label>
+            </div>
+            <div class="input-field">
+                <input type="date" id="stats-before" name="before" value="{{ request.args.before or '' }}">
+                <label for="stats-before" class="active">Avant le</label>
+            </div>
+            <a class="btn-flat waves-effect" href="{{ url_for('.member_edit', id=member.id, _anchor='stats') }}"><i class="material-icons left">undo</i>Réinitialiser</a>
+        </form>
+
+        {% include "_visit_stats.html.j2" %}
+    </div>
+
+    <div class="widget" id="visits">
         <h2>Visites</h2>
         <p>
-            Total : {{ visits|length }}
+            Total : {{ visits_page.total }}
         </p>
 
-        {% if visits %}
+        {% if visits_page.items %}
         <div class="table-scroll">
         <table class="visits-table">
             <thead>
@@ -182,12 +211,13 @@
                 </tr>
             </thead>
             <tbody>
-                {% for visit in visits %}
+                {% for visit in visits_page.items %}
                 <tr>
                     <td class="nowrap">
                         <a href="{{ url_for('.calendar_day', month=visit.opening.start | arrow('format', 'YYYY-MM'), day=visit.opening.start | arrow('format', 'DD')) }}">
                             {{ visit.opening.start | arrow('format', 'D MMM YYYY') }}
                         </a>
+                        {% if visit.is_staffing %}<span class="badge staffing-badge">Staffing</span>{% endif %}
                     </td>
                     <td>{{ visit.entry | arrow('format', 'HH:mm') if visit.entry else '-' }}</td>
                     <td>{{ visit.exit | arrow('format', 'HH:mm') if visit.exit else '-' }}</td>
@@ -204,7 +234,32 @@
         {% else %}
         <p class="grey-text">Aucune visite trouvée.</p>
         {% endif %}
+        {{ pager(visits_page) }}
     </div>
     {% endif %}
 </div>
 {% endblock content %}
+
+{% block scripts %}
+<script>
+const statsFilters = document.querySelector('.stats-filters');
+if (statsFilters) {
+    const submittedFilters = new URLSearchParams(new FormData(statsFilters)).toString();
+    const submitIfChanged = () => {
+        if (new URLSearchParams(new FormData(statsFilters)).toString() !== submittedFilters) {
+            statsFilters.submit();
+        }
+    };
+    // Re-initialized from base.html.j2's defaults so that picking several
+    // options only reloads once the dropdown closes
+    document.addEventListener('DOMContentLoaded', () => {
+        M.FormSelect.init(statsFilters.querySelectorAll('select'), {
+            dropdownOptions: { onCloseEnd: submitIfChanged },
+        });
+    });
+    statsFilters.querySelectorAll('input[type="radio"], input[type="date"]').forEach((input) => {
+        input.addEventListener('change', submitIfChanged);
+    });
+}
+</script>
+{% endblock scripts %}

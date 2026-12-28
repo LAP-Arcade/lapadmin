@@ -12,6 +12,7 @@ class Page:
     number: int
     per_page: int
     total: int
+    anchor: str | None = None
 
     @property
     def count(self) -> int:
@@ -37,11 +38,14 @@ class Page:
         """The current URL with its other arguments, at another page."""
         args = {**flask.request.args.to_dict(flat=False), "page": number}
         return flask.url_for(
-            flask.request.endpoint, **flask.request.view_args, **args
+            flask.request.endpoint,
+            **flask.request.view_args,
+            **args,
+            _anchor=self.anchor,
         )
 
 
-def paginate(source, per_page=PER_PAGE) -> Page:
+def paginate(source, per_page=PER_PAGE, anchor=None) -> Page:
     """
     Takes the page number from the request. The source can be a list or a
     query, which is then only fetched for the current page.
@@ -54,4 +58,4 @@ def paginate(source, per_page=PER_PAGE) -> Page:
     else:
         total = source.count()
         items = source.offset(start).limit(per_page).all()
-    return Page(items, number, per_page, total)
+    return Page(items, number, per_page, total, anchor)

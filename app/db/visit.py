@@ -96,3 +96,19 @@ class Visit(Table, Id, Historized):
         return datetime.timedelta(
             minutes=billed_segments * BILLING_SEGMENT_MINUTES
         )
+
+
+def stay_durations(visits: list[Visit]) -> list[datetime.timedelta]:
+    return [
+        visit.duration
+        for visit in visits
+        if visit.entry and visit.exit and visit.exit >= visit.entry
+    ]
+
+
+def average_duration(
+    durations: list[datetime.timedelta],
+) -> datetime.timedelta | None:
+    if not durations:
+        return None
+    return sum(durations, datetime.timedelta()) / len(durations)

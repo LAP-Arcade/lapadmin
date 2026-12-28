@@ -1,0 +1,12 @@
+{% macro stay_tiles(stays, average) -%}
+{% for label, stay in [
+    ('Séjour le plus court', stays | min if stays else none),
+    ('Séjour moyen', average),
+    ('Séjour le plus long', stays | max if stays else none),
+] %}
+<div class="stat-tile">
+    <div class="stat-tile-label">{{ label }}</div>
+    <div class="stat-tile-value">{{ stay | format_duration if stay is not none else '–' }}</div>
+</div>
+{% endfor %}
+{%- endmacro %}

@@ -1,0 +1,16 @@
+{% from "_stat_tiles.html.j2" import stay_tiles %}
+<div class="stat-tiles">
+    {% if 'staffing' in kinds %}
+    <div class="stat-tile">
+        <div class="stat-tile-label">Staffings</div>
+        <div class="stat-tile-value">{{ stats.staffing_count }}</div>
+    </div>
+    {% endif %}
+    {% if 'visit' in kinds %}
+    <div class="stat-tile">
+        <div class="stat-tile-label">Visites</div>
+        <div class="stat-tile-value">{{ stats.visit_count }}</div>
+    </div>
+    {% endif %}
+    {{ stay_tiles(stats.stays, stats.average_stay) }}
+</div>

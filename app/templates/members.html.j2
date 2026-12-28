@@ -1,6 +1,7 @@
 {% extends "base.html.j2" %}
 {% set page_title = "Membres" %}
 {% from "_pager.html.j2" import pager %}
+{% from "_multi_select.html.j2" import multi_select with context %}
 
 {% block styles %}
 <style>
@@ -17,6 +18,23 @@
         #members-filters {
             top: 56px;
         }
+    }
+
+    /* Shown by the matching <details> above them, so that both can sit side
+       by side while their content takes the full width */
+    #members .collection-item:not(:has(.stats[open])) .member-stats-panel,
+    #members .collection-item:not(:has(.history[open])) .member-history-panel {
+        display: none;
+    }
+
+    .member-panel {
+        background: rgba(0, 0, 0, 0.03);
+        padding: 0.5em;
+        margin-top: 0.4em;
+    }
+
+    .member-history-panel .history-table {
+        font-size: 0.85em;
     }
 
     .deleted-members {
@@ -57,6 +75,28 @@
                 Nouveau membre
             </a>
             {% include "_sensitive_info_toggle.html.j2" %}
+        </div>
+    </div>
+
+    <div class="widget" id="all-members-stats" data-url="{{ url_for('.all_members_stats') }}">
+        <h2>Statistiques</h2>
+        <p class="grey-text">Toutes les visites, +1 compris.</p>
+        <form class="stats-filters">
+            {% include "_kind_radios.html.j2" %}
+            {{ multi_select('weekday', 'Jours', WEEKDAY_OPTIONS) }}
+            {{ multi_select('month', 'Mois', MONTH_OPTIONS) }}
+            <div class="input-field">
+                <input type="date" id="all-stats-after" name="after">
+                <label for="all-stats-after" class="active">Après le</label>
+            </div>
+            <div class="input-field">
+                <input type="date" id="all-stats-before" name="before">
+                <label for="all-stats-before" class="active">Avant le</label>
+            </div>
+            <button type="reset" class="btn-flat waves-effect"><i class="material-icons left">undo</i>Réinitialiser</button>
+        </form>
+        <div class="all-members-stats-content">
+            <p class="grey-text">Chargement des statistiques…</p>
         </div>
     </div>
 
@@ -114,6 +154,34 @@
             {% if member.is_staff and not member.discord_id %}
             <span class="badge orange" data-badge-caption="ID Discord manquant"></span>
             {% endif %}
+            <div class="detail-toggles">
+                <details class="stats">
+                    <summary>Stats</summary>
+                </details>
+                {% if member.history %}
+                <details class="history">
+                    <summary>Historique ({{ member.history | length }})</summary>
+                </details>
+                {% endif %}
+            </div>
+            <div class="member-panel member-stats-panel">
+                {% with stats, kinds = stats[member.id] %}
+                {% include "_member_stat_tiles.html.j2" %}
+                {% if stats.staffing_count or stats.visit_count %}
+                <div class="member-charts" data-url="{{ url_for('.member_charts', id=member.id) }}">
+                    <p class="grey-text">Chargement des graphiques…</p>
+                </div>
+                {% endif %}
+                {% endwith %}
+                <a href="{{ url_for('.member_edit', id=member.id, _anchor='stats') }}">Toutes les statistiques</a>
+            </div>
+            {% if member.history %}
+            <div class="member-panel member-history-panel">
+                {% with logs = member.history %}
+                {% include "_history_table.html.j2" %}
+                {% endwith %}
+            </div>
+            {% endif %}
         </li>
         {% endfor %}
     </ul>
@@ -154,6 +222,56 @@ membersFilters.addEventListener('input', (event) => {
 membersFilters.addEventListener('change', (event) => {
     if (event.target.name === 'staff') refreshMembers();
 });
+// Fetched separately because the live search re-renders this whole page
+{
+    const statsBlock = document.getElementById('all-members-stats');
+    const statsContent = statsBlock.querySelector('.all-members-stats-content');
+    const statsFilters = statsBlock.querySelector('.stats-filters');
+    let latestStatsRefresh = 0;
+
+    async function refreshAllMembersStats() {
+        const url = new URL(statsBlock.dataset.url, window.location.origin);
+        for (const [name, value] of new FormData(statsFilters)) {
+            if (value) url.searchParams.append(name, value);
+        }
+        const refresh = ++latestStatsRefresh;
+        statsContent.style.opacity = 0.5;
+        const response = await fetch(url);
+        if (refresh !== latestStatsRefresh) return;
+        statsContent.style.opacity = '';
+        statsContent.innerHTML = response.ok
+            ? await response.text()
+            : '<p class="red-text">Impossible de charger les statistiques.</p>';
+    }
+
+    statsFilters.addEventListener('change', refreshAllMembersStats);
+    // The reset event fires before the inputs are cleared, and Materialize's
+    // select only shows the cleared options once re-initialized
+    statsFilters.addEventListener('reset', () => setTimeout(() => {
+        M.FormSelect.init(statsFilters.querySelectorAll('select'));
+        refreshAllMembersStats();
+    }));
+    statsFilters.addEventListener('submit', (event) => event.preventDefault());
+    refreshAllMembersStats();
+}
+
+// Charts are fetched the first time a member's stats are opened, rendering
+// them for the whole page would make it several times heavier
+membersResults.addEventListener('toggle', async (event) => {
+    const details = event.target;
+    if (!details.matches('.stats') || !details.open) return;
+    const charts = details.closest('.collection-item').querySelector('.member-charts[data-url]');
+    if (!charts) return;
+    const url = charts.dataset.url;
+    delete charts.dataset.url;
+    const response = await fetch(url);
+    if (!response.ok) {
+        charts.innerHTML = '<p class="red-text">Impossible de charger les graphiques.</p>';
+        charts.dataset.url = url;
+        return;
+    }
+    charts.innerHTML = await response.text();
+}, true);
 membersFilters.addEventListener('submit', (event) => {
     event.preventDefault();
     refreshMembers();

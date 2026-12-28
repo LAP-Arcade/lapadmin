@@ -7,6 +7,7 @@ import sqlalchemy.orm
 
 from . import Column, Id, Table, column, relation
 from .history import Historized, HistoryLog
+from . import visit
 from .visit import Visit
 
 
@@ -64,20 +65,13 @@ class Opening(Table, Id, Historized):
 
     @property
     def stay_durations(self) -> list[datetime.timedelta]:
-        return [
-            visit.duration
-            for visit in self.visits
-            if not visit.is_staffing
-            and visit.entry
-            and visit.exit
-            and visit.exit >= visit.entry
-        ]
+        return visit.stay_durations(
+            [v for v in self.visits if not v.is_staffing]
+        )
 
     @property
     def average_stay(self) -> datetime.timedelta | None:
-        if durations := self.stay_durations:
-            return sum(durations, datetime.timedelta()) / len(durations)
-        return None
+        return visit.average_duration(self.stay_durations)
 
     @property
     def peak_visitors(self) -> int:

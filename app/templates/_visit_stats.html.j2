@@ -1,0 +1,6 @@
+{% include "_member_stat_tiles.html.j2" %}
+{% if stats.staffing_count or stats.visit_count %}
+{% include "_visit_charts.html.j2" %}
+{% else %}
+<p class="grey-text">Aucune visite sur cette période.</p>
+{% endif %}

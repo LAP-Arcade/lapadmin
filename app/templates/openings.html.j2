@@ -22,18 +22,6 @@
         vertical-align: top;
     }
 
-    .opening-toggles {
-        display: flex;
-        gap: 1em;
-        margin-top: 0.2em;
-    }
-
-    .opening-toggles summary {
-        font-size: 0.8em;
-        color: gray;
-        cursor: pointer;
-    }
-
     /* The stats and history are each in their own full-width row, shown by
        the matching <details> in the date cell of the opening's row */
     .opening-row:not(:has(.stats[open])) + .opening-stats-row,
@@ -119,7 +107,7 @@
                             <a href="{{ url_for('.calendar_day', month=opening.month, day=opening.day) }}">
                                 {{ opening.start | arrow('format', 'ddd D MMM YYYY') }}
                             </a>
-                            <div class="opening-toggles">
+                            <div class="detail-toggles">
                                 <details class="stats">
                                     <summary>Stats</summary>
                                 </details>
