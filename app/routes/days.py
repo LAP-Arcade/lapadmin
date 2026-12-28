@@ -101,6 +101,23 @@ def calendar_day(month, day):
             .all()
         )
         availability_history = history.get(s, Availability, date=date)
+        deleted_openings = (
+            s.query(HistoryLog)
+            .filter(
+                HistoryLog.matching(Opening),
+                HistoryLog.action == HistoryLog.Action.DELETE,
+                HistoryLog.reference_extra["start"]
+                .as_string()
+                .startswith(date),
+            )
+            .options(
+                sqlalchemy.orm.selectinload(HistoryLog.author),
+                sqlalchemy.orm.selectinload(HistoryLog.subject_history)
+                .selectinload(HistoryLog.author),
+            )
+            .order_by(HistoryLog.datetime.desc())
+            .all()
+        )
 
     available_staff = {
         "Ouverture": sorted(
@@ -145,6 +162,7 @@ def calendar_day(month, day):
         openings=openings,
         available_staff=available_staff,
         availability_history=availability_history,
+        deleted_openings=deleted_openings,
         date=date,
         members=member.get_input_list(),
         staff=member.get_input_list(staff_only=True),

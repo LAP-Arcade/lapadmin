@@ -1,9 +1,11 @@
 from collections.abc import Iterable
 from logging.config import fileConfig
 
+import alembic.autogenerate.render
 from alembic import context
+from alembic.autogenerate import renderers
 from alembic.environment import MigrationContext
-from alembic.operations import MigrationScript
+from alembic.operations import MigrationScript, ops
 from sqlalchemy import engine_from_config, pool
 
 from app import db
@@ -24,6 +26,28 @@ if config.config_file_name is not None:
 # from myapp import mymodel
 # target_metadata = mymodel.Base.metadata
 target_metadata = db.Table.metadata
+
+
+@renderers.dispatch_for(ops.ModifyTableOps, replace=True)
+def render_modify_table(autogen_context, op: ops.ModifyTableOps) -> list[str]:
+    """
+    Batch operations rebuild SQLite tables from their reflection, which loses
+    AUTOINCREMENT, so it has to be passed again, see Historized.
+    """
+    lines = alembic.autogenerate.render._render_modify_table(
+        autogen_context, op
+    )
+    table = target_metadata.tables.get(op.table_name)
+    if (
+        lines
+        and table is not None
+        and table.dialect_options["sqlite"]["autoincrement"]
+    ):
+        lines[0] = lines[0].replace(
+            ") as batch_op:",
+            ', table_kwargs={"sqlite_autoincrement": True}) as batch_op:',
+        )
+    return lines
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:

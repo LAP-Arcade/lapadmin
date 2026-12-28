@@ -199,6 +199,7 @@
 
 .visit .history summary,
 .availability-box .history summary,
+.deleted-openings .history summary,
 .opening-history .history summary,
 .deleted-visits .history summary {
     font-size: 0.8em;
@@ -208,10 +209,12 @@
 }
 .visit .history .history-table,
 .availability-box .history .history-table,
+.deleted-openings .history .history-table,
 .opening-history .history .history-table,
 .deleted-visits .history .history-table {
     font-size: 0.85em;
 }
+.deleted-openings > summary,
 .deleted-visits > summary {
     color: gray;
     cursor: pointer;
@@ -302,6 +305,28 @@
     </section>
     {% include "_sensitive_info_toggle.html.j2" %}
 </div>
+
+{% if deleted_openings %}
+<details class="container widget deleted-openings">
+    <summary>Ouvertures supprimées ({{ deleted_openings | length }})</summary>
+    <ul class="collection">
+        {% for log in deleted_openings %}
+        <li class="collection-item">
+            <span class="title">
+                {{ log.before.start | arrow('format', 'HH:mm') }} &#8212; {{ log.before.end | arrow('format', 'HH:mm') }}
+            </span>
+            <small class="grey-text">
+                supprimée le {{ log.datetime | arrow('to', 'Europe/Paris') | arrow('format', 'D MMM YYYY HH:mm') }}
+                par {{ log.author or 'Système' }}
+            </small>
+            {% with logs = log.subject_history %}
+            {% include "_history.html.j2" %}
+            {% endwith %}
+        </li>
+        {% endfor %}
+    </ul>
+</details>
+{% endif %}
 
 {% for (opening, start_offset, end_offset) in openings %}
 <div class="container widget opening" data-opening="{{ opening.id }}" data-price-per-hour="{{ opening.price_per_hour }}" data-free-after-hours="{{ opening.free_after_hours }}">

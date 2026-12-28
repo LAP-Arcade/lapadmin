@@ -11,6 +11,8 @@ from .visit import Visit
 
 
 class Opening(Table, Id, Historized):
+    history_references = ("start",)
+
     class Scope(StrEnum):
         PUBLIC = enum.auto()
         PRIVATE = enum.auto()
