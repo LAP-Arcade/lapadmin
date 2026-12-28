@@ -3,6 +3,8 @@ import enum
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
+import flask
+
 from . import Column, Id, Table, column, relation
 from .history import Historized
 
@@ -29,6 +31,13 @@ class Opening(Table, Id, Historized):
     end: Column[datetime.datetime]
     scope: Column[Scope] = column(default=Scope.PUBLIC)
     note: Column[str | None]
+    price_per_hour: Column[float] = column(
+        default=lambda: flask.current_app.config["DEFAULT_PRICE_PER_HOUR"]
+    )
+    # 0 means every hour is paid
+    free_after_hours: Column[float] = column(
+        default=lambda: flask.current_app.config["ENTRY_FREE_AFTER_X_HOURS"]
+    )
 
     def __str__(self):
         hour_start = self.start.strftime("%H:%M")

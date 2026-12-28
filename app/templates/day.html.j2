@@ -184,6 +184,19 @@
 .visit.note-empty .note-add {
     display: block;
 }
+.opening-fields {
+    display: flex;
+    gap: 1em;
+}
+
+.opening-fields .opening-note-field {
+    flex: 1;
+}
+
+.opening-fields .opening-billing-field {
+    width: 9em;
+}
+
 .visit .history summary,
 .opening-history .history summary {
     font-size: 0.8em;
@@ -279,7 +292,7 @@
 </div>
 
 {% for (opening, start_offset, end_offset) in openings %}
-<div class="container widget opening" data-opening="{{ opening.id }}">
+<div class="container widget opening" data-opening="{{ opening.id }}" data-price-per-hour="{{ opening.price_per_hour }}" data-free-after-hours="{{ opening.free_after_hours }}">
     <header>
         <div class="title">
             {% for field, value, offset in [('start', opening.start, start_offset), ('end', opening.end, end_offset)] %}
@@ -317,14 +330,35 @@
         </div>
     </header>
     <main>
-        <div class="input-field">
-            <input
-                type="text"
-                id="opening-note-{{ opening.id }}"
-                class="opening-note"
-                value="{{ opening.note or '' }}"
-            >
-            <label for="opening-note-{{ opening.id }}" {% if opening.note %}class="active"{% endif %}>Note</label>
+        <div class="opening-fields">
+            <div class="input-field opening-note-field">
+                <input
+                    type="text"
+                    id="opening-note-{{ opening.id }}"
+                    class="opening-note"
+                    value="{{ opening.note or '' }}"
+                >
+                <label for="opening-note-{{ opening.id }}" {% if opening.note %}class="active"{% endif %}>Note</label>
+            </div>
+            {% for field, key, label, helper in [
+                ('price_per_hour', 'pricePerHour', 'Prix par heure (€)', ''),
+                ('free_after_hours', 'freeAfterHours', 'Gratuit après (h)', '0 = jamais gratuit'),
+            ] %}
+            <div class="input-field opening-billing-field">
+                <input
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    id="opening-{{ field }}-{{ opening.id }}"
+                    class="opening-billing"
+                    data-field="{{ field }}"
+                    data-key="{{ key }}"
+                    value="{{ '%g' | format(opening[field]) }}"
+                >
+                <label for="opening-{{ field }}-{{ opening.id }}" class="active">{{ label }}</label>
+                {% if helper %}<span class="helper-text">{{ helper }}</span>{% endif %}
+            </div>
+            {% endfor %}
         </div>
         <div class="opening-history">
             {% with logs = opening.history %}
@@ -450,8 +484,6 @@
 <script>
 const BILLING_SEGMENT_MINUTES = {{ billing_segment_minutes }};
 const BILLING_MINIMUM_MINUTES = {{ billing_minimum_minutes }};
-const BILLING_MAX_MINUTES = {{ billing_max_minutes }};
-const ENTRY_PRICE_PER_HOUR = {{ entry_price }};
 
 function formatDuration(totalMinutes) {
     const hours = Math.floor(totalMinutes / 60);
@@ -460,8 +492,8 @@ function formatDuration(totalMinutes) {
     return `${mins}min`;
 }
 
-function computeBilledMinutes(realMinutes) {
-    const capped = Math.min(realMinutes, BILLING_MAX_MINUTES);
+function computeBilledMinutes(realMinutes, freeAfterHours) {
+    const capped = freeAfterHours ? Math.min(realMinutes, freeAfterHours * 60) : realMinutes;
     const fullSegments = Math.floor(capped / BILLING_SEGMENT_MINUTES);
     const remainder = capped % BILLING_SEGMENT_MINUTES;
     let billedSegments;
@@ -513,8 +545,9 @@ function updateBillingInfo(visitContainer) {
     const [exitH, exitM] = exitInput.value.split(':').map(Number);
     let realMinutes = (exitH * 60 + exitM) - (entryH * 60 + entryM);
     if (realMinutes < 0) realMinutes += 24 * 60;
-    const billedMinutes = computeBilledMinutes(realMinutes);
-    const computedPrice = (billedMinutes / 60 * ENTRY_PRICE_PER_HOUR).toFixed(2);
+    const opening = visitContainer.closest('[data-opening]').dataset;
+    const billedMinutes = computeBilledMinutes(realMinutes, Number(opening.freeAfterHours));
+    const computedPrice = (billedMinutes / 60 * Number(opening.pricePerHour)).toFixed(2);
     if (durationDisplay) {
         durationDisplay.innerHTML = `${formatDuration(realMinutes)} &rarr; ${formatDuration(billedMinutes)}`;
     }
@@ -840,6 +873,38 @@ document.addEventListener('DOMContentLoaded', () => {
             refreshOpeningHistory(openingId);
             M.toast({ html: 'Note enregistrée' });
         });
+    });
+
+    document.querySelectorAll('.opening-billing').forEach((input) => {
+        const openingContainer = input.closest('[data-opening]');
+        const openingId = openingContainer.dataset.opening;
+        const { field, key } = input.dataset;
+        const save = skipUnchangedSaves(Number(input.value), async (value) => {
+            const result = await fetch(`/api/openings/${openingId}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ [field]: value }),
+            });
+            if (!result.ok) {
+                M.toast({ html: 'Erreur lors de l\'enregistrement' });
+                return false;
+            }
+            openingContainer.dataset[key] = value;
+            openingContainer.querySelectorAll('.visit').forEach(updateBillingInfo);
+            refreshOpeningHistory(openingId);
+            M.toast({ html: 'Enregistré' });
+            return true;
+        });
+        const saveIfValid = () => {
+            if (input.value.trim() === '' || !input.checkValidity()) {
+                input.value = openingContainer.dataset[key];
+                M.toast({ html: 'Valeur invalide' });
+                return;
+            }
+            save(Number(input.value));
+        };
+        input.addEventListener('change', saveIfValid);
+        input.addEventListener('blur', saveIfValid);
     });
 
     document.querySelectorAll('.opening-scope').forEach((badge) => {

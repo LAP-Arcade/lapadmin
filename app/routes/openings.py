@@ -175,6 +175,16 @@ def update_opening(id):
             opening.scope = Opening.Scope(flask.request.json["scope"])
         if "note" in flask.request.json:
             opening.note = flask.request.json["note"].strip() or None
+        for key in ("price_per_hour", "free_after_hours"):
+            if key not in flask.request.json:
+                continue
+            try:
+                value = float(flask.request.json[key])
+            except (TypeError, ValueError):
+                return Response(f"Valeur invalide pour {key}.", status=400)
+            if value < 0:
+                return Response(f"{key} ne peut pas être négatif.", status=400)
+            setattr(opening, key, value)
         if opening.end <= opening.start:
             return Response(
                 "La fin doit être après le début de l'ouverture.", status=400

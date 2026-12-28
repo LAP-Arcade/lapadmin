@@ -8,7 +8,9 @@ PATH = Path("config.yml")
 class Config:
     DISCORD_CLIENT_ID: str
     DISCORD_CLIENT_SECRET: str
-    DEFAULT_ENTRY: str = "lap2"
+    DEFAULT_PRICE_PER_HOUR: float = 4
+    # 0 means every hour is paid
+    ENTRY_FREE_AFTER_X_HOURS: float = 4
     SUMUP_API_KEY: str | None = None
 
     def __init__(self):

@@ -8,8 +8,6 @@ from .history import Historized
 
 BILLING_SEGMENT_MINUTES = 30
 BILLING_MINIMUM_MINUTES = 10
-BILLING_MAX_MINUTES = 240
-ENTRY_PRICE_PER_HOUR = 3
 
 if TYPE_CHECKING:
     from . import Member, Opening
@@ -57,7 +55,9 @@ class Visit(Table, Id, Historized):
         if self.billed_duration is None:
             return None
         return (
-            self.billed_duration.total_seconds() / 3600 * ENTRY_PRICE_PER_HOUR
+            self.billed_duration.total_seconds()
+            / 3600
+            * self.opening.price_per_hour
         )
 
     @property
@@ -81,7 +81,8 @@ class Visit(Table, Id, Historized):
         total_minutes = self.duration.total_seconds() / 60
         if total_minutes < 0:
             return None
-        total_minutes = min(total_minutes, BILLING_MAX_MINUTES)
+        if free_after_hours := self.opening.free_after_hours:
+            total_minutes = min(total_minutes, free_after_hours * 60)
         full_segments = int(total_minutes // BILLING_SEGMENT_MINUTES)
         remainder = total_minutes % BILLING_SEGMENT_MINUTES
         if full_segments == 0:
