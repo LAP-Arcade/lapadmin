@@ -1,6 +1,8 @@
 {% extends "base.html.j2" %}
 {% set page_title = "Ouvertures" %}
 {% from "_pager.html.j2" import pager %}
+{% from "_multi_select.html.j2" import multi_select with context %}
+{% from "_column_chart.html.j2" import column_chart %}
 {% from "_avatar.html.j2" import avatar %}
 
 {% block styles %}
@@ -71,6 +73,7 @@
             </select>
             <label>Type</label>
         </div>
+        {{ multi_select('staff', 'Staff', staff_options) }}
         <div class="input-field">
             <input type="date" id="openings-after" name="after" value="{{ request.args.after or '' }}">
             <label for="openings-after" class="active">Après le</label>
@@ -81,6 +84,94 @@
         </div>
         <a class="btn-flat waves-effect" href="{{ url_for('.openings') }}"><i class="material-icons left">undo</i>Réinitialiser</a>
     </form>
+
+    <div class="widget" id="openings-stats">
+        <h2>Statistiques</h2>
+        {% if stats.count %}
+        {% macro money(value) %}{{ '%.2f €' | format(value) if value is not none else '–' }}{% endmacro %}
+        {% macro duration(value) %}{{ value | format_duration if value is not none else '–' }}{% endmacro %}
+        {% macro opening_note(opening) %}<a class="stat-tile-note" href="{{ url_for('.calendar_day', month=opening.month, day=opening.day) }}">{{ opening.start | arrow('format', 'ddd D MMM YYYY') }}</a>{% endmacro %}
+        <div class="stat-tiles">
+            <div class="stat-tile stat-tile-main">
+                <div class="stat-tile-label">Ouvertures</div>
+                <div class="stat-tile-value">{{ stats.count }}</div>
+            </div>
+            {% for scope, count in stats.scope_counts.items() %}
+            <div class="stat-tile">
+                <div class="stat-tile-label">{{ scope.label }}s</div>
+                <div class="stat-tile-value">{{ count }}</div>
+            </div>
+            {% endfor %}
+            <div class="stat-tile stat-tile-main">
+                <div class="stat-tile-label">Recette cumulée</div>
+                <div class="stat-tile-value">{{ money(stats.totals | sum) }}</div>
+            </div>
+        </div>
+        <div class="stat-tiles">
+            {% for label, value in [
+                ('Durée moyenne', duration(stats.average_duration)),
+                ('Durée la plus courte', duration(stats.durations | min if stats.durations else none)),
+                ('Durée la plus longue', duration(stats.durations | max if stats.durations else none)),
+            ] %}
+            <div class="stat-tile">
+                <div class="stat-tile-label">{{ label }}</div>
+                <div class="stat-tile-value">{{ value }}</div>
+            </div>
+            {% endfor %}
+        </div>
+        <div class="stat-tiles">
+            {% for label, value in [
+                ('Recette moyenne', money(stats.average_total)),
+                ('Recette la plus basse', money(stats.totals | min if stats.totals else none)),
+                ('Recette la plus haute', money(stats.totals | max if stats.totals else none)),
+            ] %}
+            <div class="stat-tile">
+                <div class="stat-tile-label">{{ label }}</div>
+                <div class="stat-tile-value">{{ value }}</div>
+            </div>
+            {% endfor %}
+        </div>
+        <div class="stat-tiles">
+            {% with opening = stats.earliest_start %}
+            <div class="stat-tile">
+                <div class="stat-tile-label">Début le plus tôt</div>
+                <div class="stat-tile-value">{{ opening.start.strftime('%H:%M') }}</div>
+                {{ opening_note(opening) }}
+            </div>
+            {% endwith %}
+            {% if stats.latest_end %}
+            {% with opening = stats.latest_end %}
+            {% set end_offset = (opening.end.date() - opening.start.date()).days %}
+            <div class="stat-tile">
+                <div class="stat-tile-label">Fin la plus tardive</div>
+                <div class="stat-tile-value">{{ opening.end.strftime('%H:%M') }}{% if end_offset %}<sup>+{{ end_offset }}</sup>{% endif %}</div>
+                {{ opening_note(opening) }}
+            </div>
+            {% endwith %}
+            {% endif %}
+        </div>
+
+        <section>
+            <h3 class="stats-title">Ouvertes par heure</h3>
+            <div class="table-scroll">
+                {{ column_chart(stats.hours, 'hour-chart', unit='ouverture') }}
+            </div>
+        </section>
+        <div class="stats-charts">
+            {% for title, bars in [
+                ('Par jour de la semaine', stats.weekdays),
+                ('Par mois', stats.months),
+            ] %}
+            <section>
+                <h3 class="stats-title">{{ title }}</h3>
+                {{ column_chart(bars, unit='ouverture') }}
+            </section>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="grey-text">Aucune ouverture trouvée.</p>
+        {% endif %}
+    </div>
 
     <div class="widget">
         <p>Total : {{ openings_page.total }}</p>

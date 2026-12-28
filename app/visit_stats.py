@@ -145,11 +145,20 @@ def present_hours(v: Visit) -> range:
     """
     if not v.entry:
         return range(0)
-    midnight = datetime.datetime.combine(
-        v.opening.start.date(), datetime.time()
-    )
-    first = int((v.entry - midnight).total_seconds() // 3600)
     if not v.exit or v.exit <= v.entry:
-        return range(first, first + 1)
-    last = math.ceil((v.exit - midnight).total_seconds() / 3600)
+        first = overlapped_hours(v.opening.start.date(), v.entry, v.entry)
+        return range(first.start, first.start + 1)
+    return overlapped_hours(v.opening.start.date(), v.entry, v.exit)
+
+
+def overlapped_hours(
+    day: datetime.date, start: datetime.datetime, end: datetime.datetime
+) -> range:
+    """
+    Hours counted from midnight of the day, so 25 is 1am the next day, and an
+    hour slot counts as soon as it is overlapped.
+    """
+    midnight = datetime.datetime.combine(day, datetime.time())
+    first = int((start - midnight).total_seconds() // 3600)
+    last = math.ceil((end - midnight).total_seconds() / 3600)
     return range(first, last)

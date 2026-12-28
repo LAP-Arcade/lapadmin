@@ -1,0 +1,15 @@
+{% macro column_chart(bars, class='', unit='visite') -%}
+{% set max_count = bars | map(attribute='count') | max %}
+<div class="column-chart {{ class }}">
+    {% for bar in bars %}
+    <div class="column{% if bar.disabled %} column-disabled{% endif %}" title="{{ bar.label }} : {{ bar.count }} {{ unit }}{{ 's' if bar.count > 1 }}{% if bar.disabled %} (non sélectionné){% endif %}">
+        <div class="column-plot">
+            <div class="column-bar" style="height: {{ 100 * bar.count / max_count if max_count else 0 }}%">
+                {% if bar.count %}<span class="column-value">{{ bar.count }}</span>{% endif %}
+            </div>
+        </div>
+        <span class="column-label">{{ bar.short_label }}</span>
+    </div>
+    {% endfor %}
+</div>
+{%- endmacro %}

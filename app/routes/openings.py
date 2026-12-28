@@ -7,27 +7,14 @@ from pydantic import BaseModel, Field
 
 from app import app, pager, private, routes, history, db
 from app.db import HistoryLog, Member, Opening, Visit
+from app.opening_stats import OpeningStats
 
 
 @private.get("/openings/")
 def openings():
     args = flask.request.args
     with app.session() as s:
-        query = (
-            s.query(Opening)
-            .options(
-                sqlalchemy.orm.selectinload(Opening.visits).selectinload(
-                    Visit.member
-                ),
-                sqlalchemy.orm.selectinload(Opening.visits).selectinload(
-                    Visit.opening
-                ),
-                sqlalchemy.orm.selectinload(Opening.history).selectinload(
-                    HistoryLog.author
-                ),
-            )
-            .order_by(Opening.start.desc(), Opening.id.desc())
-        )
+        query = s.query(Opening)
         scopes = [
             Opening.Scope(sc)
             for sc in args.getlist("scope")
@@ -40,11 +27,47 @@ def openings():
         if before := args.get("before", type=datetime.date.fromisoformat):
             day_after = before + datetime.timedelta(days=1)
             query = query.filter(Opening.start < start_of(day_after))
-        openings_page = pager.paginate(query)
+        if staff_ids := [int(i) for i in args.getlist("staff") if i.isdigit()]:
+            query = query.filter(
+                Opening.visits.any(
+                    Visit.is_staffing & Visit.member_id.in_(staff_ids)
+                )
+            )
+
+        openings_page = pager.paginate(
+            query.options(
+                sqlalchemy.orm.selectinload(Opening.visits).selectinload(
+                    Visit.member
+                ),
+                sqlalchemy.orm.selectinload(Opening.visits).selectinload(
+                    Visit.opening
+                ),
+                sqlalchemy.orm.selectinload(Opening.history).selectinload(
+                    HistoryLog.author
+                ),
+            ).order_by(Opening.start.desc(), Opening.id.desc())
+        )
+        stats = OpeningStats.compute(
+            query.options(
+                sqlalchemy.orm.selectinload(Opening.visits).selectinload(
+                    Visit.opening
+                )
+            ).all(),
+            now=datetime.datetime.now(),
+        )
+        staff_members = sorted(
+            s.query(Member)
+            .join(Visit, Visit.member_id == Member.id)
+            .filter(Visit.is_staffing)
+            .distinct(),
+            key=lambda member: member.short_name.lower(),
+        )
 
     return app.render(
         "openings",
         openings_page=openings_page,
+        stats=stats,
+        staff_options=[(m.id, m.short_name) for m in staff_members],
         today=datetime.date.today(),
         Opening=Opening,
     )
