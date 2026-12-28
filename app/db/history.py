@@ -21,10 +21,28 @@ class HistoryLog(Table, Id):
         BILL_ATTACHMENT = auto()
         AVAILABILITY = auto()
 
+        @property
+        def label(self) -> str:
+            return {
+                HistoryLog.EntityType.MEMBER: "Membre",
+                HistoryLog.EntityType.OPENING: "Ouverture",
+                HistoryLog.EntityType.VISIT: "Visite",
+                HistoryLog.EntityType.BILL_ATTACHMENT: "Facture",
+                HistoryLog.EntityType.AVAILABILITY: "Disponibilité",
+            }[self]
+
     class Action(StrEnum):
         CREATE = auto()
         UPDATE = auto()
         DELETE = auto()
+
+        @property
+        def label(self) -> str:
+            return {
+                HistoryLog.Action.CREATE: "Création",
+                HistoryLog.Action.UPDATE: "Modification",
+                HistoryLog.Action.DELETE: "Suppression",
+            }[self]
 
     reference_id: Column[int | None]
     reference_extra: Column[dict | None]

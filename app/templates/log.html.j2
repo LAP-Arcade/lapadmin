@@ -1,0 +1,129 @@
+{% extends "base.html.j2" %}
+{% set page_title = "Log" %}
+{% from "_pager.html.j2" import pager %}
+
+{% block styles %}
+<style>
+    #log-filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 1.5em;
+        align-items: center;
+    }
+
+    #log-filters .input-field {
+        min-width: 12em;
+    }
+
+    .log-table td {
+        vertical-align: top;
+    }
+</style>
+{% endblock styles %}
+
+{% block content %}
+<div class="container">
+    <h1>Log</h1>
+
+    {% set types = request.args.getlist('type') %}
+    {% set actions = request.args.getlist('action') %}
+    {% set selected_authors = request.args.getlist('author') %}
+    <form class="widget" id="log-filters" method="get">
+        <div class="input-field">
+            <select name="type" multiple>
+                <option value="" disabled {% if not types %}selected{% endif %}>Tous</option>
+                {% for entity_type in HistoryLog.EntityType %}
+                <option value="{{ entity_type }}" {% if entity_type in types %}selected{% endif %}>{{ entity_type.label }}</option>
+                {% endfor %}
+            </select>
+            <label>Type</label>
+        </div>
+        <div class="input-field">
+            <select name="action" multiple>
+                <option value="" disabled {% if not actions %}selected{% endif %}>Toutes</option>
+                {% for action in HistoryLog.Action %}
+                <option value="{{ action }}" {% if action in actions %}selected{% endif %}>{{ action.label }}</option>
+                {% endfor %}
+            </select>
+            <label>Action</label>
+        </div>
+        <div class="input-field">
+            <select name="author" multiple>
+                <option value="" disabled {% if not selected_authors %}selected{% endif %}>Tous</option>
+                <option value="{{ system_author }}" {% if system_author in selected_authors %}selected{% endif %}>Système</option>
+                {% for author in authors %}
+                <option value="{{ author.id }}" {% if author.id | string in selected_authors %}selected{% endif %}>{{ author }}</option>
+                {% endfor %}
+            </select>
+            <label>Auteur</label>
+        </div>
+        <div class="input-field">
+            <input type="date" id="log-after" name="after" value="{{ request.args.after or '' }}">
+            <label for="log-after" class="active">Après le</label>
+        </div>
+        <div class="input-field">
+            <input type="date" id="log-before" name="before" value="{{ request.args.before or '' }}">
+            <label for="log-before" class="active">Avant le</label>
+        </div>
+        <a class="btn-flat waves-effect" href="{{ url_for('.log') }}"><i class="material-icons left">undo</i>Réinitialiser</a>
+    </form>
+
+    <div class="widget">
+        <p>Total : {{ logs_page.total }}</p>
+        {% if logs_page.items %}
+        <div class="table-scroll">
+            <table class="history-table log-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Type</th>
+                        <th>Sujet</th>
+                        <th>Auteur</th>
+                        <th>Changements</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in logs_page.items %}
+                    {% set label, url = subjects[log.id] %}
+                    <tr>
+                        <td class="nowrap">{{ log.datetime | arrow('to', 'Europe/Paris') | arrow('format', 'D MMM YYYY HH:mm') }}</td>
+                        <td>{{ log.type.label }}</td>
+                        <td>{% if url %}<a href="{{ url }}">{{ label }}</a>{% else %}{{ label }}{% endif %}</td>
+                        <td>{{ log.author or 'Système' }}</td>
+                        <td>{% include "_history_changes.html.j2" %}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="grey-text">Aucun événement trouvé.</p>
+        {% endif %}
+        {{ pager(logs_page) }}
+    </div>
+</div>
+{% endblock content %}
+
+{% block scripts %}
+<script>
+const logFilters = document.getElementById('log-filters');
+const submittedFilters = new URLSearchParams(new FormData(logFilters)).toString();
+
+function submitIfChanged() {
+    if (new URLSearchParams(new FormData(logFilters)).toString() !== submittedFilters) {
+        logFilters.submit();
+    }
+}
+
+// Re-initialized from base.html.j2's defaults so that picking several options
+// only reloads once the dropdown closes
+document.addEventListener('DOMContentLoaded', () => {
+    M.FormSelect.init(logFilters.querySelectorAll('select'), {
+        dropdownOptions: { onCloseEnd: submitIfChanged },
+    });
+});
+logFilters.querySelectorAll('input[type="date"]').forEach((input) => {
+    input.addEventListener('change', submitIfChanged);
+});
+</script>
+{% endblock scripts %}

@@ -35,7 +35,8 @@
             background:
                 linear-gradient(color-mix(in srgb, var(--lap-lavender) 85%, transparent) 0 0),
                 url("{{ url_for('static', filename='bg.jpg') }}") var(--lap-lavender);
-            height: 100vh;
+            min-height: 100vh;
+            padding-bottom: calc(2em + env(safe-area-inset-bottom));
         }
 
         a {
@@ -116,6 +117,14 @@
         nav ul a:hover {
             background: var(--lap-magenta-gradient);
             text-decoration: none;
+        }
+
+        .pagination li.active {
+            background: var(--lap-magenta-gradient);
+        }
+
+        .pagination li.active a {
+            color: var(--lap-cream);
         }
 
         .sidenav {
@@ -254,6 +263,40 @@
             text-transform: uppercase;
             font-size: 0.85em;
             color: gray;
+        }
+
+        .history-badge {
+            display: inline-block;
+            padding: 0 0.5em;
+            border-radius: 2px;
+            font-size: 0.85em;
+            font-weight: 500;
+            color: white;
+        }
+
+        .history-badge-create {
+            background: #2e7d32;
+        }
+
+        .history-badge-delete {
+            background: #c62828;
+        }
+
+        .history-change .diff-removed,
+        .history-change .diff-added {
+            padding: 0 0.3em;
+            border-radius: 2px;
+            white-space: pre-wrap;
+        }
+
+        .history-change .diff-removed {
+            background: #ffebe9;
+            color: #82071e;
+        }
+
+        .history-change .diff-added {
+            background: #dafbe1;
+            color: #116329;
         }
 
         .sensitive-info-toggle {

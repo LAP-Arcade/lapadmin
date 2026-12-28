@@ -1,12 +1,9 @@
 {% extends "base.html.j2" %}
 {% set page_title = "Membres" %}
+{% from "_pager.html.j2" import pager %}
 
 {% block styles %}
 <style>
-    #members-search-empty {
-        display: none;
-    }
-
     /* Below the navbar, whose height comes from Materialize's breakpoints */
     #members-filters {
         position: sticky;
@@ -50,7 +47,7 @@
     <h1>Membres</h1>
 
     <p>
-        Total : {{ members|length }}
+        Total : {{ total }}
     </p>
 
     <div class="row">
@@ -63,19 +60,19 @@
         </div>
     </div>
 
-    <div class="row" id="members-filters">
+    <form class="row" id="members-filters" method="get">
         <div class="input-field col s12">
             <i class="material-icons prefix">search</i>
-            <input type="search" id="members-search" autocomplete="off">
-            <label for="members-search">Rechercher un membre</label>
+            <input type="search" id="members-search" name="q" value="{{ request.args.q or '' }}" autocomplete="off">
+            <label for="members-search" {% if request.args.q %}class="active"{% endif %}>Rechercher un membre</label>
         </div>
         <div class="col s12">
             <label>
-                <input type="checkbox" id="members-staff-only">
+                <input type="checkbox" name="staff" value="" {% if staff_only %}checked{% endif %}>
                 <span>Staff uniquement</span>
             </label>
         </div>
-    </div>
+    </form>
 
     {% if deleted_members %}
     <details class="widget deleted-members">
@@ -97,15 +94,11 @@
     </details>
     {% endif %}
 
-    <p id="members-search-empty"><em>Aucun membre trouvé.</em></p>
-
+    <div id="members-results">
+    {% if members_page.items %}
     <ul class="collection" id="members">
-        {% for member in members %}
-        <li
-            class="collection-item"
-            data-search="{{ member.short_name }} {{ member.full_name or '' }}"
-            {% if member.is_staff %}data-staff{% endif %}
-        >
+        {% for member in members_page.items %}
+        <li class="collection-item">
             <a href="{{ url_for('.member_edit', id=member.id) }}">
             {% include "_member_item.html.j2" %}
             </a>
@@ -124,49 +117,46 @@
         </li>
         {% endfor %}
     </ul>
+    {% else %}
+    <p><em>Aucun membre trouvé.</em></p>
+    {% endif %}
+    {{ pager(members_page) }}
+    </div>
 </div>
 
 {% endblock %}
 
 {% block scripts %}
 <script>
-function normalizeSearch(text) {
-    return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+const membersFilters = document.getElementById('members-filters');
+const membersResults = document.getElementById('members-results');
+let latestRefresh = 0;
+let refreshTimeout = null;
+
+async function refreshMembers() {
+    clearTimeout(refreshTimeout);
+    const params = new URLSearchParams(new FormData(membersFilters));
+    if (!params.get('q')) params.delete('q');
+    const url = `${window.location.pathname}${params.size ? `?${params}` : ''}`;
+    history.replaceState(null, '', url);
+    const refresh = ++latestRefresh;
+    const response = await fetch(url);
+    if (!response.ok || refresh !== latestRefresh) return;
+    const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+    membersResults.innerHTML = page.getElementById('members-results').innerHTML;
 }
 
-const membersSearch = document.getElementById('members-search');
-const membersStaffOnly = document.getElementById('members-staff-only');
-const membersSearchEmpty = document.getElementById('members-search-empty');
-const memberItems = [...document.querySelectorAll('#members > li')].map(el => ({
-    el,
-    text: normalizeSearch(el.dataset.search),
-    isStaff: 'staff' in el.dataset,
-}));
-
-function filterMembers() {
-    const terms = normalizeSearch(membersSearch.value).split(/\s+/).filter(Boolean);
-    const staffOnly = membersStaffOnly.checked;
-    let visibleCount = 0;
-    for (const item of memberItems) {
-        const visible = (!staffOnly || item.isStaff) && terms.every(term => item.text.includes(term));
-        item.el.style.display = visible ? '' : 'none';
-        if (visible) visibleCount++;
-    }
-    membersSearchEmpty.style.display = visibleCount ? 'none' : 'block';
-}
-
-const pageUrl = new URL(window.location.href);
-membersStaffOnly.checked = pageUrl.searchParams.has('staff');
-membersStaffOnly.addEventListener('change', () => {
-    if (membersStaffOnly.checked) {
-        pageUrl.searchParams.set('staff', '');
-    } else {
-        pageUrl.searchParams.delete('staff');
-    }
-    history.replaceState(null, '', pageUrl);
-    filterMembers();
+membersFilters.addEventListener('input', (event) => {
+    if (event.target.name !== 'q') return;
+    clearTimeout(refreshTimeout);
+    refreshTimeout = setTimeout(refreshMembers, 250);
 });
-membersSearch.addEventListener('input', filterMembers);
-filterMembers();
+membersFilters.addEventListener('change', (event) => {
+    if (event.target.name === 'staff') refreshMembers();
+});
+membersFilters.addEventListener('submit', (event) => {
+    event.preventDefault();
+    refreshMembers();
+});
 </script>
 {% endblock scripts %}

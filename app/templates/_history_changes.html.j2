@@ -1,0 +1,13 @@
+{% if log.action == 'create' %}
+<span class="history-badge history-badge-create">Nouveau</span>
+{% elif log.action == 'delete' %}
+<span class="history-badge history-badge-delete">Supprimé</span>
+{% endif %}
+{% for key, before, after in log.changes if before is not none or after is not none %}
+{% set before_text, after_text = history_change(key, before, after) %}
+<div class="history-change">
+    <code>{{ key }}</code>
+    {% if before is not none %}<span class="diff-removed">- {{ before_text }}</span>{% endif %}
+    {% if after is not none %}<span class="diff-added">+ {{ after_text }}</span>{% endif %}
+</div>
+{% endfor %}

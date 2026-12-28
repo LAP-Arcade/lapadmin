@@ -1,3 +1,4 @@
+import unicodedata
 from collections import Counter
 from datetime import UTC, date, datetime
 from uuid import uuid4
@@ -8,15 +9,25 @@ from flask_wtf import FlaskForm
 from wtforms import BooleanField, EmailField, StringField
 from wtforms.validators import DataRequired, ValidationError
 
-from app import app, db, history, private, routes
+from app import app, db, history, pager, private, routes
 from app.db import HistoryLog, Member, Opening, Visit
 
 
 @private.get("/members/")
 def members():
+    search_terms = normalize_search(flask.request.args.get("q", "")).split()
+    staff_only = "staff" in flask.request.args
     with app.session() as s:
         members = s.query(Member).filter(~Member.is_deleted).all()
+        total = len(members)
+        members = [
+            member
+            for member in members
+            if (member.is_staff or not staff_only)
+            and matches_search(member, search_terms)
+        ]
         members.sort(key=lambda x: x.short_name.lower())
+        members_page = pager.paginate(members)
         deleted_members = (
             s.query(Member)
             .filter(Member.is_deleted)
@@ -29,8 +40,23 @@ def members():
             .all()
         )
         return app.render(
-            "members", members=members, deleted_members=deleted_members
+            "members",
+            members_page=members_page,
+            total=total,
+            staff_only=staff_only,
+            deleted_members=deleted_members,
         )
+
+
+def normalize_search(text: str) -> str:
+    decomposed = unicodedata.normalize("NFD", text)
+    without_accents = (c for c in decomposed if not unicodedata.combining(c))
+    return "".join(without_accents).lower()
+
+
+def matches_search(member: Member, terms: list[str]) -> bool:
+    text = normalize_search(f"{member.short_name} {member.full_name or ''}")
+    return all(term in text for term in terms)
 
 
 class MemberEditForm(FlaskForm):

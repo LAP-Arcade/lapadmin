@@ -1,0 +1,25 @@
+{% macro pager(results) %}
+{% if results.count > 1 %}
+<ul class="pagination center-align">
+    {% if results.number > 1 %}
+    <li class="waves-effect"><a href="{{ results.url(results.number - 1) }}" aria-label="Page précédente"><i class="material-icons">chevron_left</i></a></li>
+    {% else %}
+    <li class="disabled"><a aria-hidden="true"><i class="material-icons">chevron_left</i></a></li>
+    {% endif %}
+    {% for number in results.window %}
+    {% if number is none %}
+    <li class="disabled"><a aria-hidden="true">…</a></li>
+    {% elif number == results.number %}
+    <li class="active"><a href="{{ results.url(number) }}" aria-current="page">{{ number }}</a></li>
+    {% else %}
+    <li class="waves-effect"><a href="{{ results.url(number) }}">{{ number }}</a></li>
+    {% endif %}
+    {% endfor %}
+    {% if results.number < results.count %}
+    <li class="waves-effect"><a href="{{ results.url(results.number + 1) }}" aria-label="Page suivante"><i class="material-icons">chevron_right</i></a></li>
+    {% else %}
+    <li class="disabled"><a aria-hidden="true"><i class="material-icons">chevron_right</i></a></li>
+    {% endif %}
+</ul>
+{% endif %}
+{% endmacro %}
