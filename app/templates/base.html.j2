@@ -23,6 +23,7 @@
             --lap-magenta-dark: #8e148e;
             --lap-magenta-tint: rgba(181, 26, 181, 0.25);
             --lap-magenta-gradient: linear-gradient(90deg, var(--lap-magenta-deep) 0%, var(--lap-magenta) 100%);
+            --lap-magenta-gradient-soft: linear-gradient(90deg, rgba(181, 26, 181, 0.35) 0%, rgba(255, 0, 255, 0.35) 100%);
             --lap-cream: #fcffe9;
             --lap-lavender: #f0edf3;
         }
@@ -162,8 +163,18 @@
         }
 
         nav ul a:hover {
-            background: var(--lap-magenta-gradient);
+            background: var(--lap-magenta-gradient-soft);
             text-decoration: none;
+        }
+
+        nav ul a[aria-current="page"] {
+            background: var(--lap-magenta-gradient);
+        }
+
+        nav ul a.nav-section > span,
+        .sidenav li > a.nav-section > span {
+            padding-bottom: 0.3em;
+            background: var(--lap-magenta-gradient) bottom / 100% 2px no-repeat;
         }
 
         .pagination li.active {
@@ -204,8 +215,12 @@
         }
 
         .sidenav li > a:hover {
-            background: var(--lap-magenta-gradient);
+            background: var(--lap-magenta-gradient-soft);
             text-decoration: none;
+        }
+
+        .sidenav li > a[aria-current="page"] {
+            background: var(--lap-magenta-gradient);
         }
 
         @font-face {

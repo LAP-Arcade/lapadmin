@@ -1,5 +1,11 @@
-<li><a href="{{ url_for('.calendar_redirect') }}">Calendrier</a></li>
-<li><a href="{{ url_for('.calendar_day', month=now.format('YYYY-MM'), day=now.format('DD')) }}">Aujourd'hui</a></li>
-<li><a href="{{ url_for('.openings') }}">Ouvertures</a></li>
-<li><a href="{{ url_for('.members') }}">Membres</a></li>
-<li><a href="{{ url_for('.log') }}">Log</a></li>
+{% set endpoint = request.endpoint.removeprefix('private.') if request.endpoint else '' %}
+{% set view_args = request.view_args or {} %}
+{% set is_today = endpoint == 'calendar_day' and view_args.month == now.format('YYYY-MM') and view_args.day == now.format('DD') %}
+{% macro nav_link(href, label, current=false, section=false) %}
+<li><a href="{{ href }}"{% if current %} aria-current="page"{% elif section %} class="nav-section"{% endif %}><span>{{ label }}</span></a></li>
+{% endmacro %}
+{{ nav_link(url_for('.calendar_redirect'), 'Calendrier', current=endpoint == 'calendar_month', section=endpoint == 'calendar_day') }}
+{{ nav_link(url_for('.calendar_day', month=now.format('YYYY-MM'), day=now.format('DD')), "Aujourd'hui", current=is_today) }}
+{{ nav_link(url_for('.openings'), 'Ouvertures', current=endpoint == 'openings', section=endpoint in ('opening_new', 'opening_delete')) }}
+{{ nav_link(url_for('.members'), 'Membres', current=endpoint == 'members', section=endpoint in ('member_edit', 'member_new', 'member_delete')) }}
+{{ nav_link(url_for('.log'), 'Log', current=endpoint == 'log') }}
