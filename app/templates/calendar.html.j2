@@ -103,14 +103,18 @@
         display: flex;
         align-items: center;
         gap: 4px;
-        height: 26px;
-        line-height: 26px;
-        padding: 0 4px;
+        height: auto;
+        min-height: 26px;
+        line-height: 1.2;
+        padding: 2px 4px;
         font-size: 0.75rem;
+        text-align: left;
+        white-space: normal;
         text-transform: none;
     }
 
     #calendar .week-actions .material-icons {
+        flex-shrink: 0;
         font-size: 1rem;
     }
 
@@ -341,7 +345,7 @@
                         class="btn-flat week-save-preferred tooltipped"
                         data-tooltip="Enregistrer comme ma semaine type"
                     >
-                        <i class="material-icons" aria-hidden="true">bookmark</i>Définir type
+                        <i class="material-icons" aria-hidden="true">bookmark</i>Définir sem. type
                     </button>
                 </div>
             </div>
