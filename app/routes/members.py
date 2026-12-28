@@ -20,12 +20,6 @@ def members():
         return app.render("members", members=members)
 
 
-@app.route("/visitors/")
-@app.route("/visitors/<path:rest>")
-def visitors_redirect(rest=""):
-    return flask.redirect(f"/members/{rest}", code=301)
-
-
 class MemberEditForm(FlaskForm):
     first_name = StringField("Prénom")
     last_name = StringField("Nom de famille")
